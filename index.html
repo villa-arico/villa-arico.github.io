@@ -169,6 +169,36 @@
                                                                                                                                                                                                                                                                                                                                                                                                             th { color: #8fe3ae; }
                                                                                                                                                                                                                                                                                                                                                                                                               th, td { border-bottom-color: rgba(255, 255, 255, .09); }
                                                                                                                                                                                                                                                                                                                                                                                                                 .cal-mes { color: #ffffff; }
+.calva { background: #ffffff; color: #22312a; border-radius: 14px; padding: 12px; }
+.calva-banda { background: #0d6e6e; border-radius: 10px; color: #fff; display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.calva-banda img { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); object-fit: cover; flex: 0 0 auto; }
+.calva-banda .va { font-size: 10px; letter-spacing: 2.5px; color: #bfe3e0; font-weight: 700; }
+.calva-banda .tit { font-size: 21px; font-weight: 800; line-height: 1.1; text-transform: capitalize; }
+.calva-banda .sub { font-size: 10.5px; color: #d7efec; }
+.calva-nav { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; }
+.calva-nav button { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.7); background: transparent; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; padding: 0; }
+.calva-sem { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0 4px; }
+.calva-sem div { background: #0d6e6e; color: #fff; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; border-radius: 6px; padding: 5px 0; }
+.calva-sem div.dom { background: #c23b2e; }
+.calva-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calva-dia { border: 1px solid #ccd6cc; border-radius: 8px; min-height: 66px; padding: 3px 4px; background: #fff; overflow: hidden; }
+.calva-dia .num { font-weight: 800; font-size: 14px; color: #22312a; }
+.calva-dia.dom .num { color: #c23b2e; }
+.calva-dia.fuera { background: #f4f6f4; }
+.calva-dia.fuera .num { color: #9aa79c; }
+.calva-dia.hoy { outline: 2px solid #d4af37; outline-offset: -2px; }
+.calva-chip { font-size: 9px; font-weight: 700; border-radius: 5px; padding: 2px 4px; margin-top: 3px; line-height: 1.25; }
+.chip-basura { background: #dcf0e1; color: #1e7b34; } .chip-limpieza { background: #dfeafb; color: #20579e; }
+.chip-jardineria { background: #e7f3d7; color: #4a7c1e; } .chip-check { background: #eae3fb; color: #5b3ea8; }
+.chip-herreria { background: #e4eaef; color: #37505f; } .chip-pagos { background: #fdf3cd; color: #8a6d1a; }
+.chip-hitos { background: #fdeeda; color: #a85b14; } .chip-asueto { background: #fde3e0; color: #b3372c; }
+.chip-descanso { background: #eceff0; color: #5a6a60; } .chip-palapa { background: #f7e7c3; color: #7c5a10; }
+.chip-general { background: #e8efe8; color: #33523a; }
+.calva-claves { margin-top: 12px; font-size: 11.5px; line-height: 1.5; color: #33463a; }
+.calva-claves h4 { margin: 0 0 6px; color: #0d6e6e; font-size: 12.5px; letter-spacing: 1px; }
+.calva-claves .k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; border: 1px solid rgba(0,0,0,.18); vertical-align: -1px; }
+@media (max-width: 560px) { .calva-dia { min-height: 54px; } .calva-banda .tit { font-size: 16px; } .calva-banda img { width: 42px; height: 42px; } .calva-chip { font-size: 8px; } }
+
                                                                                                                                                                                                                                                                                                                                                                                                                   .cal .enc { color: #9db8a2; }
                                                                                                                                                                                                                                                                                                                                                                                                                     .cal .dia { background: rgba(255, 255, 255, .055); color: #e9f2e9; }
                                                                                                                                                                                                                                                                                                                                                                                                                       .cal .dia.basura { background: rgba(34, 197, 94, .28); color: #dcffe6; }
@@ -392,40 +422,86 @@ function listaEventosCal_() {
   if (!lista.length) return '';
   return '<h3>Actividades del mes</h3>' + lista.map(function (ev) { return '<div class="fila"><b>' + formatoFechaAmigable_(ev.fecha) + '</b> — ' + esc(ev.actividad) + (ev.detalle ? ' · ' + esc(ev.detalle) : '') + '</div>'; }).join('');
 }
+function categoriaCal_(texto) {
+  var s = String(texto || '').toLowerCase();
+  if (/basura/.test(s)) return 'basura';
+  if (/asueto/.test(s)) return 'asueto';
+  if (/descansa/.test(s)) return 'descanso';
+  if (/lavado|barrido/.test(s)) return 'limpieza';
+  if (/jardiner/.test(s)) return 'jardineria';
+  if (/check/.test(s)) return 'check';
+  if (/herrer|port[oó]n|puerta|cerco/.test(s)) return 'herreria';
+  if (/pago|quincena|bono/.test(s)) return 'pagos';
+  if (/arranque|ndomi|primer d[ií]a|adornos|inicio|entrega/.test(s)) return 'hitos';
+  return 'general';
+}
 function pintarCalendario(palapa, calendario) {
   casaPalapa = palapa || [];
   calEventos = calendario || [];
   if (typeof calAnio === 'undefined' || !calAnio) { var hoyCal = new Date(); calAnio = hoyCal.getFullYear(); calMes = hoyCal.getMonth(); }
   var el = document.getElementById('casa-calendario');
   if (!el) return;
+  var porFecha = {};
+  calEventos.forEach(function (ev) {
+    var k = String(ev.fecha || '').slice(0, 10);
+    if (!porFecha[k]) porFecha[k] = [];
+    porFecha[k].push(ev);
+  });
   var apartados = {};
   casaPalapa.forEach(function (p) {
     if (String(p.estado || '') !== 'Confirmada') return;
     apartados[String(p.fecha || '').slice(0, 10)] = p.evento;
   });
-  var actividades = {};
-  calEventos.forEach(function (ev) { actividades[String(ev.fecha || '').slice(0, 10)] = 1; });
   var sinRecoleccion = { '2026-12-25': 1, '2027-01-01': 1 };
-  var diasSemana = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+  var claveMes = calAnio + '-' + ('0' + (calMes + 1)).slice(-2);
   var primerDia = new Date(calAnio, calMes, 1);
   var diasMes = new Date(calAnio, calMes + 1, 0).getDate();
-  var claveMes = calAnio + '-' + ('0' + (calMes + 1)).slice(-2);
-  var html = '<div class="cal-mes"><button onclick="cambiarMesCal(-1)">‹</button><span>' + esc(nombreMes(claveMes)) + '</span><button onclick="cambiarMesCal(1)">›</button></div>';
-  html += '<div class="cal">' + diasSemana.map(function (d) { return '<div class="dia enc">' + d + '</div>'; }).join('');
-  for (var i = 0; i < primerDia.getDay(); i++) html += '<div class="dia vacio"></div>';
+  var hoy = new Date();
+  var claveHoy = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+  var html = '<div class="calva"><div class="calva-banda"><img src="logo.png" alt="Villa Arico"><div><div class="va">VILLA ARICO</div><div class="tit">Calendario · ' + esc(nombreMes(claveMes)) + '</div><div class="sub">Privada de 22 casas (3339–3360) · Parque central</div></div><div class="calva-nav"><button onclick="cambiarMesCal(-1)">‹</button><button onclick="cambiarMesCal(1)">›</button></div></div>';
+  var semana = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+  html += '<div class="calva-sem">' + semana.map(function (d, ix) { return '<div' + (ix === 6 ? ' class="dom"' : '') + '>' + d + '</div>'; }).join('') + '</div>';
+  html += '<div class="calva-grid">';
+  var inicio = (primerDia.getDay() + 6) % 7;
+  var diasPrev = new Date(calAnio, calMes, 0).getDate();
+  function celda_(diaNum, clave, fuera, dow) {
+    var h = '<div class="calva-dia' + (fuera ? ' fuera' : '') + (dow === 0 ? ' dom' : '') + (clave === claveHoy ? ' hoy' : '') + '"><div class="num">' + diaNum + '</div>';
+    (porFecha[clave] || []).forEach(function (ev) {
+      h += '<div class="calva-chip chip-' + categoriaCal_(ev.actividad) + '">' + esc(ev.actividad) + '</div>';
+    });
+    if (sinRecoleccion[clave] && !(porFecha[clave] || []).length) h += '<div class="calva-chip chip-asueto">ASUETO</div>';
+    if (apartados[clave]) h += '<div class="calva-chip chip-palapa">Palapa · ' + esc(apartados[clave]) + '</div>';
+    return h + '</div>';
+  }
+  for (var i = inicio - 1; i >= 0; i--) {
+    var dPrev = diasPrev - i;
+    var fPrev = new Date(calAnio, calMes - 1, dPrev);
+    var kPrev = fPrev.getFullYear() + '-' + ('0' + (fPrev.getMonth() + 1)).slice(-2) + '-' + ('0' + dPrev).slice(-2);
+    html += celda_(dPrev, kPrev, true, fPrev.getDay());
+  }
   for (var d = 1; d <= diasMes; d++) {
     var clave = claveMes + '-' + ('0' + d).slice(-2);
-    var dow = new Date(calAnio, calMes, d).getDay();
-    var clase = 'dia';
-    if (sinRecoleccion[clave]) clase += ' sin';
-    else if (dow === 0) clase += ' descanso';
-    else if (dow === 1 || dow === 3 || dow === 5) clase += ' basura';
-    var extra = '';
-    if (apartados[clave]) { clase += ' evento'; extra = '<br><span class="chiquito">' + esc(apartados[clave]) + '</span>'; }
-    if (actividades[clave]) clase += ' evento';
-    html += '<div class="' + clase + '">' + d + extra + '</div>';
+    html += celda_(d, clave, false, new Date(calAnio, calMes, d).getDay());
+  }
+  var celdas = inicio + diasMes;
+  var resto = (7 - (celdas % 7)) % 7;
+  for (var j = 1; j <= resto; j++) {
+    var fSig = new Date(calAnio, calMes + 1, j);
+    var kSig = fSig.getFullYear() + '-' + ('0' + (fSig.getMonth() + 1)).slice(-2) + '-' + ('0' + j).slice(-2);
+    html += celda_(j, kSig, true, fSig.getDay());
   }
   html += '</div>';
+  html += '<div class="calva-claves"><h4>CLAVES</h4>'
+    + '<div><span class="k" style="background:#dcf0e1"></span><b>BASURA</b> — recolección de Silvano Martínez: lunes, miércoles y viernes</div>'
+    + '<div><span class="k" style="background:#fdeeda"></span><b>HITOS</b> — arranque, entregas y fechas especiales</div>'
+    + '<div><span class="k" style="background:#fdf3cd"></span><b>PAGOS</b> — quincenas de José Manuel: días 15 y fin de mes</div>'
+    + '<div><span class="k" style="background:#dfeafb"></span><b>LIMPIEZA</b> — lavado de caseta · lavado de juegos y palapa · barrido de circuito</div>'
+    + '<div><span class="k" style="background:#e7f3d7"></span><b>JARDINERÍA</b> — rondas de casas y área común, según el mes</div>'
+    + '<div><span class="k" style="background:#eae3fb"></span><b>CHECK LIST</b> — revisión quincenal</div>'
+    + '<div><span class="k" style="background:#e4eaef"></span><b>HERRERÍA</b> — portón vehicular · puerta peatonal · cerco perimetral · puerta de la barda posterior</div>'
+    + '<div><span class="k" style="background:#eceff0"></span><b>DOMINGOS</b> — José Manuel descansa · <b>ASUETO</b>: días festivos, sin recolección</div>'
+    + '<div><span class="k" style="background:#fff"></span><b>HORARIO JM</b> — lun/mar/jue/vie 9–17 (comida 13–14) · mié 8–13 · sáb 10–15 · 38 h/semana</div>'
+    + '</div></div>';
   html += listaEventosCal_();
   el.innerHTML = html;
 }

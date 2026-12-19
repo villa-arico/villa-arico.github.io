@@ -2192,7 +2192,7 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
 </script>
 
 <style>
-.botones-privada { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
+.botones-privada .ficha { display: block; width: 100%; aspect-ratio: 4/3; border-radius: 12px; overflow: hidden; margin-bottom: 6px; } .botones-privada .ficha img { width: 100%; height: 100%; object-fit: cover; display: block; } .botones-privada { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
 @media (max-width: 560px) { .botones-privada { grid-template-columns: repeat(3, 1fr); } }
 .botones-privada button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; color: #e9f2e9; padding: 12px 4px 10px; cursor: pointer; font-size: 13.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 5px; font-family: inherit; }
 .botones-privada button .ic { font-size: 25px; line-height: 1; background: rgba(255,255,255,.18); border-radius: 50%; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; }
@@ -2209,11 +2209,11 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     var grid = document.createElement('div');
     grid.className = 'botones-privada'; grid.id = 'botones-privada';
     grid.innerHTML =
-      '<button type="button" id="bp-emergencias"><span class="ic">🚑</span>Emergencias</button>' +
-      '<button type="button" id="bp-palapa"><span class="ic" style="overflow:hidden;padding:0"><img src="palapa-icono.png" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span>La Palapa</button>' +
-      '<button type="button" id="bp-proyectos"><span class="ic">🔧</span>Proyectos</button>' +
-      '<button type="button" id="bp-mascotas"><span class="ic"><svg viewBox="0 0 100 100" width="30" height="30" fill="#fff6da" aria-hidden="true"><ellipse cx="50" cy="64" rx="21" ry="17"/><ellipse cx="20" cy="42" rx="9" ry="12" transform="rotate(-18 20 42)"/><ellipse cx="37" cy="29" rx="9.5" ry="13" transform="rotate(-6 37 29)"/><ellipse cx="58" cy="27" rx="9.5" ry="13" transform="rotate(6 58 27)"/><ellipse cx="77" cy="38" rx="9" ry="12" transform="rotate(18 77 38)"/></svg></span>Mascotas</button>' +
-      '<button type="button" id="bp-objetos"><span class="ic">🔍</span>Objetos perdidos</button>';
+      '<button type="button" id="bp-emergencias"><span class="ficha"><img src="emergencias-icono.png" alt=""></span>Emergencias</button>' +
+      '<button type="button" id="bp-palapa"><span class="ficha"><img src="palapa-icono.png" alt=""></span>La Palapa</button>' +
+      '<button type="button" id="bp-proyectos"><span class="ficha"><img src="proyectos-icono.png" alt=""></span>Proyectos</button>' +
+      '<button type="button" id="bp-mascotas"><span class="ficha"><img src="mascotas-icono.png" alt=""></span>Mascotas</button>' +
+      '<button type="button" id="bp-objetos"><span class="ficha"><img src="objetos-icono.png" alt=""></span>Objetos perdidos</button>';
     var ref = null;
     var pp = document.getElementById('publicos-proyectos');
     if (pp && pp.closest) { var tar = pp.closest('.tarjeta'); if (tar && tar.parentNode === v) ref = tar; }

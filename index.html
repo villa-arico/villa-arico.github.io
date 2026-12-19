@@ -308,10 +308,8 @@
 <button onclick="entrar()">Entrar</button>
 <div id="login-error" class="error"></div>
 </div>
-<div class="tarjeta"><h2>Proyectos vigentes</h2><button type="button" class="secundario" id="btn-proyectos-pub" onclick="alternarProyectosPublicos_()" style="margin-bottom:10px">Ver proyectos ▾</button><div id="publicos-proyectos" class="oculto"><p class="chiquito">Cargando…</p></div></div>
-<div class="tarjeta">
-<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h2 style="margin:0">Emergencias</h2><a href="tel:911" style="background:#b3261e;color:#fff;padding:8px 16px;border-radius:999px;font-weight:800;text-decoration:none">🚨 911</a></div><button class="secundario" id="btn-emergencias" onclick="alternarEmergencias_()" style="margin-top:10px">Ver contactos de emergencia ▾</button><div id="emergencias-contenido" class="oculto"><p>Cargando…</p></div>
-</div>
+
+
 
 </div>
 
@@ -324,7 +322,7 @@
 <div class="tarjeta"><h2>Objetos encontrados</h2><div id="objetos-publica-hallazgos"></div></div>
 <div class="tarjeta"><h2>Objetos buscados</h2><div id="objetos-publica-perdidas"></div></div>
 </div>
-<div id="vista-palapa-publica" class="oculto"> <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">La Palapa</div></div><button onclick="volverBienvenida()">Volver</button></div> <div class="tarjeta"><h2>Calendario de la Palapa</h2><p class="chiquito">Visible para todos: así cada quien ve qué fines de semana están apartados. Solo se muestra el tipo de evento, nunca la casa.</p><div id="palapa-publica-cal"></div></div> </div> <div id="vista-casa" class="oculto">
+<div id="vista-palapa-publica" class="oculto"> <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">La Palapa</div></div><button onclick="volverBienvenida()">Volver</button></div> <div class="tarjeta"><h2>Calendario de la Palapa</h2><p class="chiquito">Visible para todos: así cada quien ve qué fines de semana están apartados. Solo se muestra el tipo de evento, nunca la casa.</p><div id="palapa-publica-cal"></div></div> </div> <div id="vista-emergencias-publica" class="oculto"> <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">Emergencias</div></div><button onclick="volverBienvenida()">Volver</button></div> <div class="tarjeta"> <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h2 style="margin:0">Contactos de emergencia</h2><a href="tel:911" style="background:#b3261e;color:#fff;padding:8px 16px;border-radius:999px;font-weight:800;text-decoration:none">🚨 911</a></div><div id="emergencias-contenido"><p>Cargando…</p></div> </div> </div> <div id="vista-proyectos-publica" class="oculto"> <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">Proyectos</div></div><button onclick="volverBienvenida()">Volver</button></div> <div class="tarjeta"><h2>Proyectos vigentes</h2><div id="publicos-proyectos"><p class="chiquito">Cargando…</p></div></div> </div> <div id="vista-casa" class="oculto">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <div class="saludo-barra">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div class="chiquito" style="color:#bcd6bf">Villa Arico</div>
@@ -1517,12 +1515,12 @@ function activarPestana_(vistaId, titulo, clave) {
   if (barra) { var bs = barra.querySelectorAll('button'); for (var j = 0; j < bs.length; j++) { bs[j].className = (bs[j].textContent === titulo) ? 'activa' : ''; } }
 }
 function mostrarVistaPublica_(id) {
-  ['vista-bienvenida', 'vista-casa', 'vista-caseta', 'vista-admin', 'vista-mascotas-publica', 'vista-objetos-publica'].forEach(function (v) { var e = document.getElementById(v); if (e) e.classList.add('oculto'); });
+  ['vista-bienvenida', 'vista-casa', 'vista-caseta', 'vista-admin', 'vista-mascotas-publica', 'vista-objetos-publica', 'vista-palapa-publica', 'vista-emergencias-publica', 'vista-proyectos-publica'].forEach(function (v) { var e = document.getElementById(v); if (e) e.classList.add('oculto'); });
   var vista = document.getElementById(id);
   if (vista) vista.classList.remove('oculto');
   window.scrollTo(0, 0);
 }
-function mostrarPalapaPublica() { pintarCalendarioPalapaPublico(); mostrarVistaPublica_('vista-palapa-publica'); } function volverBienvenida() { mostrarVistaPublica_('vista-bienvenida'); }
+function mostrarEmergenciasPublicas() { mostrarVistaPublica_('vista-emergencias-publica'); } function mostrarProyectosPublicos() { mostrarVistaPublica_('vista-proyectos-publica'); } function mostrarPalapaPublica() { pintarCalendarioPalapaPublico(); mostrarVistaPublica_('vista-palapa-publica'); } function volverBienvenida() { mostrarVistaPublica_('vista-bienvenida'); }
 function mostrarMascotasPublicas() {
   var d = datosPublicos_;
   var lista = d ? (d.mascotas || []) : [];
@@ -2195,8 +2193,8 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
 </script>
 
 <style>
-.botones-privada { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
-@media (max-width: 560px) { .botones-privada { grid-template-columns: repeat(2, 1fr); } }
+.botones-privada { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
+@media (max-width: 560px) { .botones-privada { grid-template-columns: repeat(3, 1fr); } }
 .botones-privada button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; color: #e9f2e9; padding: 12px 4px 10px; cursor: pointer; font-size: 13.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 5px; font-family: inherit; }
 .botones-privada button .ic { font-size: 27px; line-height: 1; }
 .botones-privada button:active { transform: scale(.97); }
@@ -2204,12 +2202,7 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
 <script>
 // ===== Botones de la privada (Bienvenida): Emergencias, Palapa, Mascotas y Objetos =====
 (function () {
-  function irAEmergencias_() {
-    var c = document.getElementById('emergencias-contenido');
-    if (c && c.classList.contains('oculto') && typeof alternarEmergencias_ === 'function') alternarEmergencias_();
-    var t = c && c.closest ? c.closest('.tarjeta') : null;
-    if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  
   
   function construir_() {
     var v = document.getElementById('vista-bienvenida');
@@ -2219,14 +2212,19 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     grid.innerHTML =
       '<button type="button" id="bp-emergencias"><span class="ic">🚑</span>Emergencias</button>' +
       '<button type="button" id="bp-palapa"><span class="ic">🛖</span>La Palapa</button>' +
+      '<button type="button" id="bp-proyectos"><span class="ic">🔧</span>Proyectos</button>' +
       '<button type="button" id="bp-mascotas"><span class="ic">🐾</span>Mascotas</button>' +
       '<button type="button" id="bp-objetos"><span class="ic">🔍</span>Objetos perdidos</button>';
     var ref = null;
     var pp = document.getElementById('publicos-proyectos');
     if (pp && pp.closest) { var tar = pp.closest('.tarjeta'); if (tar && tar.parentNode === v) ref = tar; }
-    try { if (ref) v.insertBefore(grid, ref); else v.appendChild(grid); } catch (e) { v.appendChild(grid); }
-    document.getElementById('bp-emergencias').addEventListener('click', irAEmergencias_);
+    var chip = document.createElement('div');
+    chip.style.cssText = 'display:flex;justify-content:flex-end;margin:0 0 8px';
+    chip.innerHTML = '<a href="tel:911" style="background:#b3261e;color:#fff;padding:8px 16px;border-radius:999px;font-weight:800;text-decoration:none">🚨 911</a>';
+    try { if (ref) { v.insertBefore(chip, ref); v.insertBefore(grid, ref); } else { v.appendChild(chip); v.appendChild(grid); } } catch (e) { v.appendChild(chip); v.appendChild(grid); }
+    document.getElementById('bp-emergencias').addEventListener('click', function () { if (typeof mostrarEmergenciasPublicas === 'function') mostrarEmergenciasPublicas(); });
     document.getElementById('bp-palapa').addEventListener('click', function () { if (typeof mostrarPalapaPublica === 'function') mostrarPalapaPublica(); });
+    document.getElementById('bp-proyectos').addEventListener('click', function () { if (typeof mostrarProyectosPublicos === 'function') mostrarProyectosPublicos(); });
     document.getElementById('bp-mascotas').addEventListener('click', function () { if (typeof mostrarMascotasPublicas === 'function') mostrarMascotasPublicas(); });
     document.getElementById('bp-objetos').addEventListener('click', function () { if (typeof mostrarObjetosPublicos === 'function') mostrarObjetosPublicos(); });
   }

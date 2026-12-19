@@ -307,6 +307,8 @@
 <div style="height:12px"></div>
 <button onclick="entrar()">Entrar</button>
 <button type="button" onclick="entrarCasetaTemporal_()" style="margin-top:10px;background:transparent;border:1.5px dashed #d4af37;color:#d4af37;font-weight:700">🚧 Entrar como Caseta · temporal</button>
+<button type="button" onclick="entrarCasa3341Temporal_()" style="margin-top:10px;background:transparent;border:1.5px dashed #7ee2a8;color:#7ee2a8;font-weight:700">🏠 Entrar como Casa 3341 · temporal</button>
+<button type="button" onclick="entrarAdminTemporal_()" style="margin-top:10px;background:transparent;border:1.5px dashed #c4a7e8;color:#c4a7e8;font-weight:700">🛠️ Entrar como Administración · temporal</button>
 <div id="login-error" class="error"></div>
 </div>
 
@@ -2256,6 +2258,16 @@ function abrirAcercaApprico_() {
 }
 // TEMPORAL (2026-12-19): firma automática de Caseta mientras
 // Migmig revisa el rediseño. Se borra al concluir Caseta.
+function entrarCasa3341Temporal_() {
+  document.getElementById('login-usuario').value = '3341';
+  document.getElementById('login-contrasena').value = 'temporal3341';
+  entrar();
+}
+function entrarAdminTemporal_() {
+  document.getElementById('login-usuario').value = 'administracion';
+  document.getElementById('login-contrasena').value = 'temporaladmin';
+  entrar();
+}
 function entrarCasetaTemporal_() {
   document.getElementById('login-usuario').value = 'caseta';
   document.getElementById('login-contrasena').value = 'temporalcaseta';

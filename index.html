@@ -290,6 +290,34 @@
 .hero .rayo .nino { position: absolute; bottom: 3%; left: 50%; margin-left: -8px; opacity: 0; transition: bottom 2.7s ease-in, transform 2.7s ease-in, opacity .3s ease; }
 .hero .rayo .nino.subiendo { bottom: 88%; transform: rotate(9deg); }
 </style>
+
+<style>
+.seg-tabs{display:flex;gap:8px;margin-bottom:12px}
+.seg-tabs button{flex:1;width:auto!important}
+.seg-tabs button.activo{background:#ffd75e!important;color:#17351f!important;font-weight:700}
+.pet-social{background:#fffdf4;color:#23301f;border-radius:14px;padding:14px;border:1px solid #eadfae}
+.pet-social .ps-cabecera{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.pet-social .ps-cabecera img{width:64px;height:64px;border-radius:14px;object-fit:cover}
+.pet-social .ps-titulo{font-size:21px;font-weight:800;color:#7a4d00}
+.pet-social .ps-sub{font-size:12.5px;color:#6b6a58}
+.pet-social .ps-vacio{color:#6b6a58;font-size:13.5px}
+.ps-perfil{background:#fff;border:1px solid #e8e2c8;border-radius:12px;padding:12px;margin-bottom:12px}
+.ps-perfil .ps-foto{width:72px;height:72px;object-fit:cover;border-radius:12px}
+.ps-perfil .ps-nombre{font-size:17px;font-weight:800}
+.ps-perfil .ps-meta{font-size:12.5px;color:#6b6a58}
+.pet-social button{width:auto!important;padding:7px 13px!important;font-size:13.5px;border-radius:999px}
+.ps-like{background:#fff!important;color:#b03a5b!important;border:1.5px solid #e7a7bb!important;font-weight:700}
+.ps-like.yo{background:#e75480!important;color:#fff!important;border-color:#e75480!important}
+.ps-amigos{font-size:12.5px;color:#4c5a43;margin-top:6px}
+.ps-chip{display:inline-block;background:#eef3df;border-radius:999px;padding:2px 9px;margin:2px 3px 0 0;font-size:12px}
+.ps-comentarios{margin-top:8px;border-top:1px dashed #e0d9b0;padding-top:8px}
+.ps-comentario{font-size:13px;margin:4px 0}
+.ps-comentario b{color:#7a4d00}
+.pet-social input[type="text"]{background:#fff!important;color:#23301f!important;border:1px solid #d8d2ae!important;border-radius:999px;padding:8px 12px;width:100%}
+.ps-com-form{display:flex;gap:8px;margin-top:8px}
+.ps-com-form input{flex:1}
+.ps-sol{background:#fdf6d8;border:1px dashed #d9b23a;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px}
+</style>
 </head>
                                                                                                                                                                                                                                                                                                                                                                                                                                               <body>
                                                                                                                                                                                                                                                                                                                                                                                                                                               
@@ -354,7 +382,7 @@
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <div id="vista-mascotas-publica" class="oculto">
 <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">Mascotas de la privada</div></div><button onclick="volverBienvenida()">Volver</button></div>
-<div class="tarjeta"><h2>Registro de mascotas</h2><div id="mascotas-publica-lista"></div></div>
+<div class="tarjeta"><div class="seg-tabs"><button type="button" id="seg-dir" class="activo" onclick="verDirectorio_()">📋 Directorio</button><button type="button" id="seg-ps" onclick="verPetSocial_()">💛 Pet Social</button></div><div id="masc-dir"><h2>Registro de mascotas</h2><div id="mascotas-publica-lista"></div></div><div id="masc-ps" class="oculto"><div class="pet-social"><div class="ps-cabecera"><img src="petsocial-icono.png" alt=""><div><div class="ps-titulo">Pet Social</div><div class="ps-sub">La red social de las mascotas de Villa Arico</div></div></div><div id="ps-publico-lista"><p class="ps-vacio">Cargando…</p></div></div></div></div>
 </div>
 <div id="vista-objetos-publica" class="oculto">
 <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">Objetos perdidos</div></div><button onclick="volverBienvenida()">Volver</button></div>
@@ -639,6 +667,7 @@ function pintarMascotasCasa_(d) {
   if (!t) return;
   var html = '<label>Nombre</label><input id="masc-nombre" type="text"><label>Tipo</label><select id="masc-tipo"><option>Perro</option><option>Gato</option><option>Otro</option></select><label>Raza</label><input id="masc-raza" type="text"><label>Foto (opcional)</label><input id="masc-foto" type="file" accept="image/*"><div style="height:10px"></div><button onclick="registrarMascota()">Registrar mascota</button><div id="masc-ok" class="bien"></div>';
   html += '<div id="masc-lista">' + listaMascotas_((d.mascotas || []), true) + '</div>';
+  html += '<div style="height:14px"></div><div class="pet-social"><div class="ps-cabecera"><img src="petsocial-icono.png" alt=""><div><div class="ps-titulo">Pet Social</div><div class="ps-sub">Likes, comentarios y amistades entre las mascotas de la privada</div></div></div><div id="ps-casa-lista"><button type="button" onclick="cargarPetSocialCasa_()">💛 Entrar a Pet Social</button></div></div>';
   var cuerpo = t.querySelector('.ronda-cuerpo');
   if (!cuerpo) { cuerpo = document.createElement('div'); cuerpo.className = 'ronda-cuerpo'; t.appendChild(cuerpo); }
   cuerpo.innerHTML = html;
@@ -1604,6 +1633,96 @@ function mostrarMascotasPublicas() {
   var el = document.getElementById('mascotas-publica-lista');
   if (el) el.innerHTML = lista.length ? listaMascotas_(lista, false) : '<p class="chiquito">Aún no hay mascotas registradas.</p>';
   mostrarVistaPublica_('vista-mascotas-publica');
+}
+
+var psPublicoCargado_ = false;
+function verDirectorio_() {
+  document.getElementById('masc-dir').classList.remove('oculto');
+  document.getElementById('masc-ps').classList.add('oculto');
+  document.getElementById('seg-dir').classList.add('activo');
+  document.getElementById('seg-ps').classList.remove('activo');
+}
+function verPetSocial_() {
+  document.getElementById('masc-dir').classList.add('oculto');
+  document.getElementById('masc-ps').classList.remove('oculto');
+  document.getElementById('seg-dir').classList.remove('activo');
+  document.getElementById('seg-ps').classList.add('activo');
+  if (!psPublicoCargado_) cargarPetSocialPublico_();
+}
+function cargarPetSocialPublico_() {
+  google.script.run.withSuccessHandler(function (d) {
+    psPublicoCargado_ = true;
+    pintarPetSocial_(document.getElementById('ps-publico-lista'), (d && d.perfiles) || [], null);
+  }).withFailureHandler(function () {
+    var el = document.getElementById('ps-publico-lista');
+    if (el) el.innerHTML = '<p class="ps-vacio">No se pudo cargar Pet Social. Intenta de nuevo en un momento.</p>';
+  }).datosPetSocialPublico();
+}
+function pintarPetSocial_(cont, perfiles, ctx) {
+  if (!cont) return;
+  if (!perfiles.length) { cont.innerHTML = '<p class="ps-vacio">Todavía no hay mascotas registradas en la privada. La primera aparecerá aquí en cuanto una casa la registre.</p>'; return; }
+  var misIds = {};
+  if (ctx) (ctx.misMascotas || []).forEach(function (m) { misIds[m.id] = m.nombre; });
+  cont.innerHTML = perfiles.map(function (p) { return tarjetaPerfil_(p, ctx, misIds); }).join('');
+}
+function tarjetaPerfil_(p, ctx, misIds) {
+  var interactivo = !!ctx;
+  var esMia = !!misIds[p.id];
+  var h = '<div class="ps-perfil"><div style="display:flex;gap:12px;align-items:center">';
+  if (p.fotoUrl) h += '<img class="ps-foto" src="' + esc(fotoUrl_(p.fotoUrl)) + '" alt="">';
+  h += '<div><div class="ps-nombre">' + esc(p.nombre) + '</div><div class="ps-meta">' + esc(p.tipo) + (p.raza ? ' · ' + esc(p.raza) : '') + ' · Casa ' + esc(p.casa) + '</div></div></div>';
+  h += '<div style="margin-top:8px">';
+  if (interactivo) h += '<button type="button" class="ps-like' + (p.yoLike ? ' yo' : '') + '" onclick="likeMascota_(' + p.id + ')">♥ ' + p.likes + '</button>';
+  else h += '<span class="ps-chip">♥ ' + p.likes + '</span>';
+  h += '</div>';
+  if (p.amigos && p.amigos.length) h += '<div class="ps-amigos">Amigos: ' + p.amigos.map(function (a) { return '<span class="ps-chip">' + esc(a.nombre) + '</span>'; }).join('') + '</div>';
+  if (interactivo && esMia && p.solicitudes && p.solicitudes.length) {
+    p.solicitudes.forEach(function (s) {
+      h += '<div class="ps-sol">💌 <b>' + esc(s.deNombre) + '</b> quiere ser amigo de ' + esc(p.nombre) + '. <button type="button" onclick="responderAmistad_(' + s.solicitudId + ', true)">Aceptar</button> <button type="button" onclick="responderAmistad_(' + s.solicitudId + ', false)">Rechazar</button></div>';
+    });
+  }
+  if (interactivo && !esMia) {
+    var alguna = false;
+    (ctx.misMascotas || []).forEach(function (m) {
+      var rel = (p.relaciones || {})[m.id];
+      if (rel === 'amigos') { h += '<div class="ps-amigos">' + esc(m.nombre) + ' y ' + esc(p.nombre) + ' ya son amigos 💛</div>'; alguna = true; }
+      else if (rel === 'enviada') { h += '<div class="ps-amigos">La solicitud de ' + esc(m.nombre) + ' espera respuesta en el perfil de ' + esc(p.nombre) + '.</div>'; alguna = true; }
+      else if (rel === 'entrante') { h += '<div class="ps-amigos">' + esc(p.nombre) + ' le envió una solicitud a ' + esc(m.nombre) + ': respóndela en su perfil.</div>'; alguna = true; }
+    });
+    (ctx.misMascotas || []).forEach(function (m) {
+      if (!(p.relaciones || {})[m.id]) h += '<div style="margin-top:6px"><button type="button" onclick="solicitarAmistad_(' + m.id + ', ' + p.id + ')">💌 Pedir amistad para ' + esc(m.nombre) + '</button></div>';
+    });
+    if (!(ctx.misMascotas || []).length) h += '<div class="ps-amigos">Registra una mascota tuya para poder pedir amistades.</div>';
+  }
+  h += '<div class="ps-comentarios">';
+  (p.comentarios || []).forEach(function (c) { h += '<div class="ps-comentario"><b>Casa ' + esc(c.casa) + ':</b> ' + esc(c.texto) + '</div>'; });
+  if (interactivo) h += '<div class="ps-com-form"><input type="text" id="ps-com-' + p.id + '" maxlength="300" placeholder="Escribe un comentario…"><button type="button" onclick="comentarMascota_(' + p.id + ')">Publicar</button></div>';
+  h += '</div></div>';
+  return h;
+}
+function cargarPetSocialCasa_() {
+  var el = document.getElementById('ps-casa-lista');
+  if (el) el.innerHTML = '<p class="ps-vacio">Cargando…</p>';
+  google.script.run.withSuccessHandler(function (d) {
+    pintarPetSocial_(el, (d && d.perfiles) || [], { misMascotas: (d && d.misMascotas) || [] });
+  }).withFailureHandler(function (e) {
+    if (el) el.innerHTML = '<p class="ps-vacio">No se pudo cargar: ' + esc(e && e.message ? e.message : 'intenta de nuevo.') + '</p>';
+  }).datosPetSocial(sesion.token);
+}
+function likeMascota_(id) {
+  google.script.run.withSuccessHandler(function () { cargarPetSocialCasa_(); }).withFailureHandler(function (e) { avisarModal_('No se pudo: ' + (e && e.message ? e.message : '')); }).likeMascota(sesion.token, id);
+}
+function comentarMascota_(id) {
+  var inp = document.getElementById('ps-com-' + id);
+  var texto = inp ? inp.value.trim() : '';
+  if (!texto) return;
+  google.script.run.withSuccessHandler(function () { cargarPetSocialCasa_(); }).withFailureHandler(function (e) { avisarModal_('No se pudo comentar: ' + (e && e.message ? e.message : '')); }).comentarMascota(sesion.token, id, texto);
+}
+function solicitarAmistad_(deId, paraId) {
+  google.script.run.withSuccessHandler(function (r) { avisarModal_(r && r.mensaje ? r.mensaje : 'Solicitud enviada.'); cargarPetSocialCasa_(); }).withFailureHandler(function (e) { avisarModal_('No se pudo: ' + (e && e.message ? e.message : '')); }).solicitarAmistadMascota(sesion.token, deId, paraId);
+}
+function responderAmistad_(solicitudId, aceptar) {
+  google.script.run.withSuccessHandler(function (r) { avisarModal_(r && r.mensaje ? r.mensaje : 'Listo.'); cargarPetSocialCasa_(); }).withFailureHandler(function (e) { avisarModal_('No se pudo: ' + (e && e.message ? e.message : '')); }).responderAmistadMascota(sesion.token, solicitudId, aceptar);
 }
 function filaObjetoPublico_(o) {
   return '<div class="fila">' + (o.fotoUrl ? '<img src="' + esc(fotoUrl_(o.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"><br>' : '') + '<b>' + esc(o.descripcion) + '</b><br><span class="chiquito">' + formatoFechaAmigable_(o.fecha) + ' · ' + esc(o.lugar) + (o.disposicion ? ' · ' + esc(o.disposicion) : '') + (o.estado === 'Entregado' ? '<br><span class="chiquito">✓ Entregado</span>' : '') + '</span></div>';

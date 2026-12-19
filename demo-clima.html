@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apprico — Demo: hero con efectos de clima</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0e1512; color: #e9f2e9; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 18px 14px 30px; }
+  .aviso { max-width: 560px; margin: 0 auto 12px; background: rgba(255,193,7,.13); border: 1px solid rgba(255,193,7,.45); color: #ffd968; border-radius: 10px; padding: 9px 12px; font-size: 13px; text-align: center; }
+  .tarjeta { max-width: 560px; margin: 0 auto; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); border-radius: 16px; overflow: hidden; }
+  .hero { position: relative; overflow: hidden; line-height: 0; aspect-ratio: 16 / 9; background: #12241a; }
+  .hero img.fondo { display: block; width: 100%; height: auto; }
+  .hero video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 1.2s ease; }
+  .hero .fx { position: absolute; inset: 0; pointer-events: none; }
+  .hero .fx-noche { background: linear-gradient(180deg, rgba(6,12,38,.42), rgba(6,12,38,.18) 55%, rgba(6,12,38,.45)); opacity: 0; transition: opacity 1.2s ease; }
+  .hero .fx-lluvia { background: linear-gradient(180deg, rgba(40,52,66,.30), rgba(40,52,66,.10) 60%, rgba(40,52,66,.32)); opacity: 0; transition: opacity 1.2s ease; }
+  .hero .fx-escarcha { opacity: 0; transition: opacity 1.2s ease;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, rgba(214,232,255,.28) 78%, rgba(226,240,255,.62) 100%);
+    box-shadow: inset 0 0 46px 18px rgba(220,238,255,.45), inset 0 0 6px 2px rgba(235,246,255,.5); }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
+  .hero .logo { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: 150px; filter: drop-shadow(0 2px 8px rgba(0,0,0,.55)); }
+  body[data-estado="lluvia"] .hero video { filter: brightness(.8) saturate(.72) contrast(1.02); }
+  body[data-estado="lluvia"] .fx-lluvia { opacity: 1; }
+  body[data-estado="lluvia"] .hero canvas { opacity: 1; }
+  body[data-estado="noche"] .hero video { filter: brightness(.55) saturate(.8) hue-rotate(-8deg); }
+  body[data-estado="noche"] .fx-noche { opacity: 1; }
+  body[data-estado="escarcha"] .hero video { filter: brightness(.58) saturate(.55) hue-rotate(-6deg); }
+  body[data-estado="escarcha"] .fx-noche { opacity: 1; }
+  body[data-estado="escarcha"] .fx-escarcha { opacity: 1; }
+  .nota { padding: 13px 16px 15px; font-size: 15px; line-height: 1.45; }
+  .nota b { color: #8fe3ae; }
+  .controles { max-width: 560px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .controles button { background: rgba(255,255,255,.08); color: #e9f2e9; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 9px 15px; font-size: 14px; cursor: pointer; }
+  .controles button.activo { background: #2e9e6b; border-color: #2e9e6b; color: #fff; font-weight: 700; }
+  .pie { max-width: 560px; margin: 12px auto 0; text-align: center; font-size: 12.5px; color: rgba(233,242,233,.55); line-height: 1.5; }
+</style>
+</head>
+<body data-estado="dia">
+  <div class="aviso">DEMOSTRACIÓN — Esto todavía NO está en la página de los vecinos. Es solo para que lo veas y lo apruebes.</div>
+
+  <div class="tarjeta">
+    <div class="hero" id="hero">
+      <video id="video" autoplay muted loop playsinline poster="https://villa-arico.github.io/logo.png">
+        <source src="https://villa-arico.github.io/animacion.mp4" type="video/mp4">
+      </video>
+      <div class="fx fx-noche"></div>
+      <div class="fx fx-lluvia"></div>
+      <canvas id="lluvia"></canvas>
+      <div class="fx fx-escarcha"></div>
+      <img class="logo" src="https://villa-arico.github.io/logo.png" alt="Apprico">
+    </div>
+    <div class="nota" id="nota"><b>Hoy en la privada:</b> <span id="nota-texto">día despejado; el riego va normal.</span></div>
+  </div>
+
+  <div class="controles" id="controles">
+    <button data-e="auto" class="activo">Automático (clima real)</button>
+    <button data-e="dia">☀️ Día</button>
+    <button data-e="lluvia">🌧 Lluvia</button>
+    <button data-e="noche">🌙 Noche</button>
+    <button data-e="escarcha">❄️ Noche con escarcha</button>
+  </div>
+
+  <p class="pie">En «Automático» la demo consulta el mismo clima en vivo de Calimaya que usa la Bienvenida real y elige sola el estado. Los botones fuerzan cada estado para que los recorras. La capa de efectos no recibe toques: el huevo de pascua del hero queda intacto.</p>
+
+<script>
+(function () {
+  var NOTAS = {
+    dia: 'día despejado; el riego va normal.',
+    lluvia: 'está lloviendo — hoy NO se riega el jardín.',
+    noche: 'la privada descansa; la caseta mantiene la vigilancia.',
+    escarcha: 'noche de helada — cuida tus plantas y tuberías; al amanecer puede haber escarcha en la calle y hoy no se riega.'
+  };
+  var modo = 'auto';
+  var estadoReal = 'dia';
+
+  function aplicar(estado) {
+    document.body.setAttribute('data-estado', estado);
+    document.getElementById('nota-texto').textContent = NOTAS[estado];
+    if (estado === 'lluvia') { iniciarLluvia(); } else { detenerLluvia(); }
+  }
+  function fijar(estado) { aplicar(estado); }
+
+  // ---- Lluvia en canvas ----
+  var cv = document.getElementById('lluvia'), ctx = cv.getContext('2d');
+  var gotas = [], raf = null;
+  function dimensionar() {
+    var r = document.getElementById('hero').getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  }
+  function iniciarLluvia() {
+    dimensionar();
+    if (raf) return;
+    gotas = [];
+    for (var i = 0; i < 130; i++) gotas.push({ x: Math.random(), y: Math.random(), l: .012 + Math.random() * .02, v: .011 + Math.random() * .012 });
+    var paso = function () {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = 'rgba(196,220,242,.5)'; ctx.lineWidth = Math.max(1, cv.width / 480); ctx.beginPath();
+      for (var i = 0; i < gotas.length; i++) {
+        var g = gotas[i], x = g.x * cv.width, y = g.y * cv.height, len = g.l * cv.height;
+        ctx.moveTo(x, y); ctx.lineTo(x - len * .18, y + len);
+        g.y += g.v; g.x -= g.v * .18;
+        if (g.y > 1) { g.y = -0.03; g.x = Math.random() * 1.05; }
+      }
+      ctx.stroke();
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+  }
+  function detenerLluvia() { if (raf) { cancelAnimationFrame(raf); raf = null; } ctx && ctx.clearRect(0, 0, cv.width, cv.height); }
+  window.addEventListener('resize', function () { if (document.body.getAttribute('data-estado') === 'lluvia') { dimensionar(); } });
+
+  // ---- Clima real (misma fuente que la Bienvenida) ----
+  function estadoDesdeClima(d) {
+    try {
+      var c = d.current, codigo = c.weather_code, temp = c.temperature_2m, esDia = c.is_day === 1;
+      if ((codigo >= 51 && codigo <= 67) || (codigo >= 80 && codigo <= 82) || codigo >= 95) return 'lluvia';
+      if ((codigo >= 71 && codigo <= 77) || codigo === 85 || codigo === 86) return 'escarcha';
+      if (!esDia) return temp <= 2 ? 'escarcha' : 'noche';
+      return 'dia';
+    } catch (e) { return 'dia'; }
+  }
+  function cargarAuto() {
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=19.1842&longitude=-99.6103&current=temperature_2m,weather_code,is_day')
+      .then(function (r) { return r.json(); })
+      .then(function (d) { estadoReal = estadoDesdeClima(d); if (modo === 'auto') aplicar(estadoReal); })
+      .catch(function () { if (modo === 'auto') aplicar('dia'); });
+  }
+
+  // ---- Controles ----
+  document.getElementById('controles').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var btns = this.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('activo');
+    b.classList.add('activo');
+    var e = b.getAttribute('data-e');
+    if (e === 'auto') { modo = 'auto'; cargarAuto(); }
+    else { modo = 'manual'; fijar(e); }
+  });
+
+  var v = document.getElementById('video');
+  var intento = v.play && v.play(); if (intento && intento.catch) intento.catch(function () {});
+  document.addEventListener('pointerdown', function () { var p = v.play && v.play(); if (p && p.catch) p.catch(function () {}); }, { once: true });
+
+  cargarAuto();
+})();
+</script>
+</body>
+</html>

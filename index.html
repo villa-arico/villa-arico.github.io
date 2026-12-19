@@ -500,12 +500,12 @@ function solicitarPalapa() {
 function pintarMascotasPublicas(mascotas) {
   var el = document.getElementById('publicos-mascotas');
   if (!el) { var v = document.getElementById('vista-bienvenida'); if (!v) return; var c = document.getElementById('publicas-botones'); if (!c) { c = document.createElement('div'); c.id = 'publicas-botones'; c.className = 'publicas-botones'; v.appendChild(c); } el = document.createElement('div'); el.id = 'publicos-mascotas'; c.appendChild(el); }
-  el.innerHTML = '<button onclick="mostrarMascotasPublicas()">🐾 Mascotas de la privada</button>';
+  el.innerHTML = '';
 }
 function pintarObjetosPublicos(objetos) {
   var el = document.getElementById('publicos-objetos');
   if (!el) { var v = document.getElementById('vista-bienvenida'); if (!v) return; var c = document.getElementById('publicas-botones'); if (!c) { c = document.createElement('div'); c.id = 'publicas-botones'; c.className = 'publicas-botones'; v.appendChild(c); } el = document.createElement('div'); el.id = 'publicos-objetos'; c.appendChild(el); }
-  el.innerHTML = '<button onclick="mostrarObjetosPublicos()">🔍 Objetos perdidos</button>';
+  el.innerHTML = '';
 }
 function pintarRondaCasa(d) {
   var e = d.estado;
@@ -2111,6 +2111,51 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     }, 10900);
   }
   try { if (Math.random() < 0.085) setTimeout(lanzarOvni_, 6000 + Math.random() * 4000); } catch (e) {}
+})();
+</script>
+
+<style>
+.botones-privada { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
+@media (max-width: 560px) { .botones-privada { grid-template-columns: repeat(2, 1fr); } }
+.botones-privada button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; color: #e9f2e9; padding: 12px 4px 10px; cursor: pointer; font-size: 13.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 5px; font-family: inherit; }
+.botones-privada button .ic { font-size: 27px; line-height: 1; }
+.botones-privada button:active { transform: scale(.97); }
+</style>
+<script>
+// ===== Botones de la privada (Bienvenida): Emergencias, Palapa, Mascotas y Objetos =====
+(function () {
+  function irAEmergencias_() {
+    var c = document.getElementById('emergencias-contenido');
+    if (c && c.classList.contains('oculto') && typeof alternarEmergencias_ === 'function') alternarEmergencias_();
+    var t = c && c.closest ? c.closest('.tarjeta') : null;
+    if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function irAPalapa_() {
+    if (typeof calPalapaAbierto_ !== 'undefined' && !calPalapaAbierto_ && typeof alternarPalapaPublico_ === 'function') alternarPalapaPublico_();
+    var t = document.getElementById('publicos-palapa-tarjeta');
+    if (t && t.scrollIntoView) setTimeout(function () { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }
+  function construir_() {
+    var v = document.getElementById('vista-bienvenida');
+    if (!v || document.getElementById('botones-privada')) return;
+    var grid = document.createElement('div');
+    grid.className = 'botones-privada'; grid.id = 'botones-privada';
+    grid.innerHTML =
+      '<button type="button" id="bp-emergencias"><span class="ic">🚑</span>Emergencias</button>' +
+      '<button type="button" id="bp-palapa"><span class="ic">🛖</span>La Palapa</button>' +
+      '<button type="button" id="bp-mascotas"><span class="ic">🐾</span>Mascotas</button>' +
+      '<button type="button" id="bp-objetos"><span class="ic">🔍</span>Objetos perdidos</button>';
+    var ref = null;
+    var pp = document.getElementById('publicos-proyectos');
+    if (pp && pp.closest) { var tar = pp.closest('.tarjeta'); if (tar && tar.parentNode === v) ref = tar; }
+    try { if (ref) v.insertBefore(grid, ref); else v.appendChild(grid); } catch (e) { v.appendChild(grid); }
+    document.getElementById('bp-emergencias').addEventListener('click', irAEmergencias_);
+    document.getElementById('bp-palapa').addEventListener('click', irAPalapa_);
+    document.getElementById('bp-mascotas').addEventListener('click', function () { if (typeof mostrarMascotasPublicas === 'function') mostrarMascotasPublicas(); });
+    document.getElementById('bp-objetos').addEventListener('click', function () { if (typeof mostrarObjetosPublicos === 'function') mostrarObjetosPublicos(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', construir_);
+  else construir_();
 })();
 </script>
 </body>

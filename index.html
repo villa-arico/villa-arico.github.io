@@ -306,6 +306,7 @@
 <input id="login-contrasena" type="password" placeholder="Contraseña">
 <div style="height:12px"></div>
 <button onclick="entrar()">Entrar</button>
+<button type="button" onclick="entrarCasetaTemporal_()" style="margin-top:10px;background:transparent;border:1.5px dashed #d4af37;color:#d4af37;font-weight:700">🚧 Entrar como Caseta · temporal</button>
 <div id="login-error" class="error"></div>
 </div>
 
@@ -2252,6 +2253,13 @@ function abrirAcercaApprico_() {
     document.body.appendChild(ov);
   }
   ov.style.display = 'flex';
+}
+// TEMPORAL (2026-12-19): firma automática de Caseta mientras
+// Migmig revisa el rediseño. Se borra al concluir Caseta.
+function entrarCasetaTemporal_() {
+  document.getElementById('login-usuario').value = 'caseta';
+  document.getElementById('login-contrasena').value = 'temporalcaseta';
+  entrar();
 }
 function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-apprico'); if (ov) ov.style.display = 'none'; }
 </script>

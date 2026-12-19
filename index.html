@@ -2217,10 +2217,7 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     var ref = null;
     var pp = document.getElementById('publicos-proyectos');
     if (pp && pp.closest) { var tar = pp.closest('.tarjeta'); if (tar && tar.parentNode === v) ref = tar; }
-    var chip = document.createElement('div');
-    chip.style.cssText = 'display:flex;justify-content:flex-end;margin:0 0 8px';
-    chip.innerHTML = '<a href="tel:911" style="background:#b3261e;color:#fff;padding:8px 16px;border-radius:999px;font-weight:800;text-decoration:none">🚨 911</a>';
-    try { if (ref) { v.insertBefore(chip, ref); v.insertBefore(grid, ref); } else { v.appendChild(chip); v.appendChild(grid); } } catch (e) { v.appendChild(chip); v.appendChild(grid); }
+    try { if (ref) { v.insertBefore(grid, ref); } else { v.appendChild(grid); } } catch (e) { v.appendChild(grid); }
     document.getElementById('bp-emergencias').addEventListener('click', function () { if (typeof mostrarEmergenciasPublicas === 'function') mostrarEmergenciasPublicas(); });
     document.getElementById('bp-palapa').addEventListener('click', function () { if (typeof mostrarPalapaPublica === 'function') mostrarPalapaPublica(); });
     document.getElementById('bp-proyectos').addEventListener('click', function () { if (typeof mostrarProyectosPublicos === 'function') mostrarProyectosPublicos(); });

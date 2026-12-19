@@ -43,6 +43,23 @@
   .chip-amigo { display: inline-block; background: rgba(255,255,255,.1); border-radius: 999px; padding: 3px 10px; margin: 2px 3px 0 0; font-size: 12.5px; color: #e9f2e9; }
   .oculto { display: none; }
   .solicitud { display: flex; align-items: center; gap: 10px; }
+
+  /* ===== Pet Social: identidad clara, fondo blanco ===== */
+  body.modo-social { background: #f7f4ec; }
+  body.modo-social .cont { color: #21302a; }
+  body.modo-social #seccion-social .tarjeta { background: #ffffff; color: #21302a; border-color: #e7e1d2; box-shadow: 0 2px 10px rgba(30, 45, 30, .08); }
+  body.modo-social #seccion-social .p-meta { color: #71806f; }
+  body.modo-social #seccion-social .btn { background: #f1eee3; border-color: #ddd6c2; color: #21302a; }
+  body.modo-social #seccion-social .btn.activo { background: #e0452f; border-color: #e0452f; color: #fff; }
+  body.modo-social #seccion-social .btn.dorado { background: #f2b01e; border-color: #f2b01e; color: #221a02; }
+  body.modo-social #seccion-social .comentario b { color: #c07f10; }
+  body.modo-social #seccion-social .chip-amigo { background: #eef3ea; color: #21302a; }
+  body.modo-social #seccion-social .amigos { color: #71806f; }
+  body.modo-social #seccion-social .com-input input { background: #f7f4ec; border-color: #ddd6c2; color: #21302a; }
+  body.modo-social #seccion-social .comentarios { border-top-color: #eee8d8; }
+  body.modo-social .segmento { background: #ffffff; border-color: #e7e1d2; }
+  body.modo-social .segmento button { color: #71806f; }
+  body.modo-social .segmento button.activa { background: #f2b01e; color: #221a02; }
 </style>
 </head>
 <body>
@@ -100,6 +117,7 @@ var mascotas = [
   { id: 5, nombre: 'Simba', emoji: '🐱', color: '#8e3a3a', tipo: 'Gatos', meta: 'Gato naranja · Casa E · Macho, 4 años', bio: 'Cazador de rayos de sol. Si hay un tapete tibio, es suyo.', likes: 4, yoLike: false, amigos: ['Nina'], comentarios: [], amistad: 'ninguna' }
 ];
 function verSeccion(cual) {
+  document.body.classList.toggle('modo-social', cual === 'social');
   document.getElementById('seccion-dir').classList.toggle('oculto', cual !== 'dir');
   document.getElementById('seccion-social').classList.toggle('oculto', cual !== 'social');
   document.getElementById('tab-dir').classList.toggle('activa', cual === 'dir');

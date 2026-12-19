@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · Red de Mascotas — Villa Arico</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; background: #0e2015; color: #e9f2e9; }
+  .barra { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #14301d; position: sticky; top: 0; z-index: 5; }
+  .barra .nombre { font-size: 19px; font-weight: 800; }
+  .barra .chiquito { color: #bcd6bf; font-size: 12px; }
+  .demo-tag { background: #d4af37; color: #1a1a1a; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 999px; }
+  .cont { max-width: 560px; margin: 0 auto; padding: 14px 12px 40px; }
+  .tarjeta { background: #16351f; border: 1px solid rgba(255,255,255,.09); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .tarjeta h2 { margin: 0 0 10px; font-size: 16px; }
+  .perfil-head { display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 34px; flex: none; border: 2px solid rgba(255,255,255,.25); }
+  .p-nombre { font-size: 18px; font-weight: 800; }
+  .p-meta { color: #bcd6bf; font-size: 13px; }
+  .p-bio { font-size: 14px; margin: 10px 0 4px; }
+  .acciones { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: #e9f2e9; border-radius: 999px; padding: 7px 13px; font-size: 13.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .btn:active { transform: scale(.96); }
+  .btn.activo { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .btn.dorado { background: #d4af37; border-color: #d4af37; color: #1a1a1a; }
+  .btn.enviada { opacity: .65; }
+  .comentarios { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.09); padding-top: 10px; }
+  .comentario { font-size: 13.5px; margin-bottom: 7px; }
+  .comentario b { color: #d4af37; }
+  .com-input { display: flex; gap: 8px; margin-top: 8px; }
+  .com-input input { flex: 1; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); border-radius: 999px; padding: 8px 13px; color: #e9f2e9; font-family: inherit; font-size: 13.5px; }
+  .amigos { margin-top: 8px; font-size: 13px; color: #bcd6bf; }
+  .chip-amigo { display: inline-block; background: rgba(255,255,255,.1); border-radius: 999px; padding: 3px 10px; margin: 2px 3px 0 0; font-size: 12.5px; color: #e9f2e9; }
+  .oculto { display: none; }
+  .solicitud { display: flex; align-items: center; gap: 10px; }
+  .solicitud .avatar { width: 46px; height: 46px; font-size: 25px; }
+</style>
+</head>
+<body>
+<div class="barra">
+  <div>
+    <div class="chiquito">Villa Arico · DEMO con datos inventados</div>
+    <div class="nombre">🐾 Red de Mascotas</div>
+  </div>
+  <span class="demo-tag">DEMO</span>
+</div>
+<div class="cont">
+  <div class="tarjeta" id="solicitud-card">
+    <h2>📩 Solicitudes de amistad</h2>
+    <div class="solicitud">
+      <div class="avatar" style="background:#5b3a8e">🐶</div>
+      <div style="flex:1"><b>Rocky</b> quiere ser amigo de tu <b>Luna</b>.<br><span class="p-meta">«¡Nos vimos en el parque! 🐾»</span></div>
+    </div>
+    <div class="acciones">
+      <button class="btn dorado" onclick="responderSolicitud(true)">Aceptar</button>
+      <button class="btn" onclick="responderSolicitud(false)">Rechazar</button>
+    </div>
+    <p class="p-meta oculto" id="solicitud-resp"></p>
+  </div>
+  <div id="feed"></div>
+  <p class="p-meta" style="text-align:center">Demo interactiva: todo pasa en tu pantalla, nada se guarda todavía.</p>
+</div>
+<script>
+var YO = 'Tu casa';
+var mascotas = [
+  { id: 1, nombre: 'Luna', emoji: '🐶', color: '#8e5b3a', meta: 'Golden Retriever · Casa A · Hembra, 3 años', bio: 'Fan #1 del parque central. Persigue pelotas y saludos por igual.', likes: 12, yoLike: false, amigos: ['Rocky', 'Nina'], comentarios: [ { de: 'Casa de Rocky', texto: '¡Luna es la reina del parque! 👑' }, { de: 'Casa de Coco', texto: 'Ayer jugaron toda la tarde 🥎' } ], amistad: 'amigos' },
+  { id: 2, nombre: 'Rocky', emoji: '🐶', color: '#5b3a8e', meta: 'Pug · Casa B · Macho, 5 años', bio: 'Ronca fuerte y quiere fuerte. Guardián oficial de la banqueta.', likes: 9, yoLike: false, amigos: ['Luna'], comentarios: [ { de: 'Casa de Luna', texto: 'Ese ronquido se oye desde la caseta 😴' } ], amistad: 'pendiente' },
+  { id: 3, nombre: 'Nina', emoji: '🐱', color: '#3a6e8e', meta: 'Gata europea · Casa C · Hembra, 2 años', bio: 'Observa la privada desde la ventana. Juzga en silencio.', likes: 15, yoLike: false, amigos: ['Luna', 'Simba'], comentarios: [ { de: 'Casa de Simba', texto: 'La jefa del tejado 🐈' } ], amistad: 'ninguna' },
+  { id: 4, nombre: 'Coco', emoji: '🦜', color: '#3a8e5f', meta: 'Perico · Casa D · Macho, 7 años', bio: 'Saluda a la caseta mejor que nadie: «¡buenas tardes!»', likes: 7, yoLike: false, amigos: [], comentarios: [], amistad: 'ninguna' },
+  { id: 5, nombre: 'Simba', emoji: '🐱', color: '#8e3a3a', meta: 'Gato naranja · Casa E · Macho, 4 años', bio: 'Cazador de rayos de sol. Si hay un tapete tibio, es suyo.', likes: 4, yoLike: false, amigos: ['Nina'], comentarios: [], amistad: 'ninguna' }
+];
+function pintar() {
+  var feed = document.getElementById('feed');
+  feed.innerHTML = mascotas.map(function (m) {
+    var h = '<div class="tarjeta">';
+    h += '<div class="perfil-head"><div class="avatar" style="background:' + m.color + '">' + m.emoji + '</div>';
+    h += '<div><div class="p-nombre">' + m.nombre + '</div><div class="p-meta">' + m.meta + '</div></div></div>';
+    h += '<p class="p-bio">' + m.bio + '</p>';
+    h += '<div class="amigos">🤝 ' + m.amigos.length + ' amigos' + (m.amigos.length ? ': ' + m.amigos.map(function (a) { return '<span class="chip-amigo">' + a + '</span>'; }).join('') : '') + '</div>';
+    h += '<div class="acciones">';
+    h += '<button class="btn' + (m.yoLike ? ' activo' : '') + '" onclick="like(' + m.id + ')">' + (m.yoLike ? '❤️' : '🤍') + ' ' + m.likes + '</button>';
+    h += '<button class="btn" onclick="toggleComentarios(' + m.id + ')">💬 ' + m.comentarios.length + '</button>';
+    if (m.amistad === 'ninguna') h += '<button class="btn" onclick="solicitar(' + m.id + ')">🐾 Solicitar amistad</button>';
+    if (m.amistad === 'pendiente') h += '<button class="btn enviada">⏳ Solicitud enviada</button>';
+    if (m.amistad === 'amigos') h += '<button class="btn dorado">✔ Amigos</button>';
+    h += '</div>';
+    h += '<div class="comentarios oculto" id="com-' + m.id + '">';
+    h += m.comentarios.map(function (c) { return '<div class="comentario"><b>' + c.de + ':</b> ' + c.texto + '</div>'; }).join('');
+    h += '<div class="com-input"><input id="inp-' + m.id + '" placeholder="Escribe un comentario…" maxlength="200"><button class="btn" onclick="comentar(' + m.id + ')">Comentar</button></div>';
+    h += '</div></div>';
+    return h;
+  }).join('');
+}
+function like(id) { var m = mascotas.find(function (x) { return x.id === id; }); m.yoLike = !m.yoLike; m.likes += m.yoLike ? 1 : -1; pintar(); }
+function toggleComentarios(id) { var el = document.getElementById('com-' + id); if (el) el.classList.toggle('oculto'); }
+function comentar(id) {
+  var inp = document.getElementById('inp-' + id); var txt = (inp.value || '').trim(); if (!txt) return;
+  var m = mascotas.find(function (x) { return x.id === id; });
+  m.comentarios.push({ de: YO, texto: txt.replace(/</g, '‹') });
+  pintar();
+  var el = document.getElementById('com-' + id); if (el) el.classList.remove('oculto');
+}
+function solicitar(id) { var m = mascotas.find(function (x) { return x.id === id; }); m.amistad = 'pendiente'; pintar(); }
+function responderSolicitud(acepta) {
+  var r = document.getElementById('solicitud-resp');
+  var card = document.getElementById('solicitud-card');
+  if (acepta) {
+    var luna = mascotas[0], rocky = mascotas[1];
+    if (luna.amigos.indexOf('Rocky') < 0) luna.amigos.push('Rocky');
+    rocky.amistad = 'amigos';
+    r.textContent = '✔ ¡Luna y Rocky ahora son amigos!';
+  } else {
+    r.textContent = 'Solicitud rechazada. Rocky seguirá intentándolo en el parque.';
+  }
+  r.classList.remove('oculto');
+  card.querySelectorAll('.acciones, .solicitud').forEach(function (e) { e.classList.add('oculto'); });
+  pintar();
+}
+pintar();
+</script>
+</body>
+</html>

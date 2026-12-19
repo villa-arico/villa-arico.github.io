@@ -44,6 +44,13 @@
   body[data-estado="escarcha"] .hero video { filter: brightness(.58) saturate(.55) hue-rotate(-6deg); }
   body[data-estado="escarcha"] .fx-noche { opacity: 1; }
   body[data-estado="escarcha"] .fx-escarcha { opacity: 1; }
+
+  .xwing { position: absolute; top: 11%; left: -18%; width: 96px; opacity: 0; pointer-events: none; }
+  .xwing.volando { opacity: 1; animation: cruzarX 4.8s linear forwards; }
+  .xwing .bob { display: block; }
+  .xwing.volando .bob { animation: bobX 1.15s ease-in-out infinite alternate; }
+  @keyframes cruzarX { from { left: -18%; } to { left: 104%; } }
+  @keyframes bobX { from { transform: translateY(-2.5px) rotate(-1.6deg); } to { transform: translateY(3px) rotate(1.2deg); } }
   .controles { max-width: 560px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .controles button { background: rgba(255,255,255,.08); color: #e9f2e9; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 9px 15px; font-size: 14px; cursor: pointer; }
   .controles button.activo { background: #2e9e6b; border-color: #2e9e6b; color: #fff; font-weight: 700; }
@@ -66,6 +73,7 @@
       <canvas id="lluvia"></canvas>
       <div class="fx fx-escarcha"></div>
       <div class="fx fx-relampago" id="relampago"></div>
+      <div class="xwing" id="xwing"><span class="bob"><svg viewBox="0 0 120 36" width="96" height="29" aria-hidden="true"><ellipse cx="13" cy="18" rx="10" ry="7" fill="#ff7a59" opacity=".30"/><path d="M30 13 L8 2 L12 1 L38 11 Z" fill="#22303e"/><path d="M30 23 L10 33 L14 34 L38 25 Z" fill="#22303e"/><path d="M6 18.8 C20 15.8 44 14.4 60 13.9 C66 10.8 74 11.2 78 14.1 C92 15 106 16.4 118 17.7 C118.6 17.9 118.6 18.4 118 18.6 C104 20 88 21.6 72 22.3 C60 22.8 30 21.4 6 19.6 Z" fill="#1d2937"/><path d="M62 13.7 C67 11.4 72 11.6 75.5 13.9 C70 14.6 66 14.5 62 13.7 Z" fill="#a8d8f0" opacity=".85"/><circle cx="9" cy="15.2" r="1.5" fill="#ff8a70"/><circle cx="9" cy="21" r="1.5" fill="#ff8a70"/></svg></span></div>
       <img class="logo" src="https://villa-arico.github.io/logo.png" alt="Apprico">
     </div>
   </div>
@@ -80,9 +88,10 @@
     <button data-e="atardecer">🌇 Atardecer</button>
     <button data-e="noche">🌙 Noche</button>
     <button data-e="escarcha">❄️ Escarcha</button>
+    <button data-e="xwing">🚀 X-wing</button>
   </div>
 
-  <p class="pie">En «Automático» la demo consulta el mismo clima en vivo de Calimaya que usa la Bienvenida real y elige sola el estado. Los botones fuerzan cada estado para que los recorras. Sin renglón de mensaje, como pediste: solo el efecto. La capa no recibe toques: el huevo de pascua del hero queda intacto.</p>
+  <p class="pie">En «Automático» la demo consulta el mismo clima en vivo de Calimaya que usa la Bienvenida real y elige sola el estado. Los botones fuerzan cada estado para que los recorras. Sin renglón de mensaje, como pediste: solo el efecto. Y de vez en cuando —también en Automático— puede cruzar un X-wing: el botón 🚀 lo llama cuando quieras. La capa no recibe toques: el huevo de pascua del hero queda intacto.</p>
 
 <script>
 (function () {
@@ -145,6 +154,18 @@
     relTimer = setTimeout(ciclo, 1400);
   }
 
+
+  // ---- X-wing (muy ocasional) ----
+  function lanzarXwing() {
+    var x = document.getElementById('xwing');
+    if (!x || x.classList.contains('volando')) return;
+    x.classList.add('volando');
+    setTimeout(function () { x.classList.remove('volando'); }, 5200);
+  }
+  function xwingAlAzar(prob) {
+    if (Math.random() < prob) setTimeout(lanzarXwing, 4500 + Math.random() * 3500);
+  }
+
   // ---- Clima real (misma fuente que la Bienvenida) ----
   function estadoDesdeClima(d) {
     try {
@@ -163,13 +184,14 @@
   function cargarAuto() {
     fetch('https://api.open-meteo.com/v1/forecast?latitude=19.1842&longitude=-99.6103&current=temperature_2m,weather_code,is_day')
       .then(function (r) { return r.json(); })
-      .then(function (d) { estadoReal = estadoDesdeClima(d); if (modo === 'auto') aplicar(estadoReal); })
+      .then(function (d) { estadoReal = estadoDesdeClima(d); if (modo === 'auto') { aplicar(estadoReal); xwingAlAzar(0.35); } })
       .catch(function () { if (modo === 'auto') aplicar('dia'); });
   }
 
   // ---- Controles ----
   document.getElementById('controles').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
+    if (b.getAttribute('data-e') === 'xwing') { lanzarXwing(); return; }
     var btns = this.querySelectorAll('button');
     for (var i = 0; i < btns.length; i++) btns[i].classList.remove('activo');
     b.classList.add('activo');

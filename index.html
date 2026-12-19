@@ -1268,7 +1268,7 @@ function cambiarMesPalapaPublico(delta) {
   if (calPalapaMes_ > 11) { calPalapaMes_ = 0; calPalapaAnio_++; }
   pintarCalendarioPalapaPublico();
 }
-function pintarCalendarioPalapaPublico() {
+var calPalapaAbierto_ = false; function alternarPalapaPublico_() { calPalapaAbierto_ = !calPalapaAbierto_; pintarCalendarioPalapaPublico(); } function pintarCalendarioPalapaPublico() {
   var t = tarjetaRonda_('vista-bienvenida', 'publicos-palapa-tarjeta', 'Calendario de la Palapa');
   if (!t) return;
   var cuerpo = t.querySelector('.ronda-cuerpo');
@@ -1291,7 +1291,7 @@ function pintarCalendarioPalapaPublico() {
     html += '<div class="' + clase + '">' + dia + '<br><span class="chiquito">' + texto + '</span></div>';
   }
   html += '</div><p class="leyenda"><b style="color:#d4af37">Marco dorado</b>: apartada · Solo se muestra el tipo de evento, nunca la casa.</p>';
-  cuerpo.innerHTML = html;
+  cuerpo.innerHTML = '<button type=\"button\" class=\"secundario\" onclick=\"alternarPalapaPublico_()\">' + (calPalapaAbierto_ ? 'Ocultar calendario ▴' : 'Ver calendario de apartados ▾') + '</button>' + (calPalapaAbierto_ ? html : '');
 }
 function alternarEmergencias_() { var c = document.getElementById('emergencias-contenido'); var b = document.getElementById('btn-emergencias'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar contactos ▴' : 'Ver contactos de emergencia ▾'; } function pintarEmergencias(cfg) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  var filas = [

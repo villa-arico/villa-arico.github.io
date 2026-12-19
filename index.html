@@ -180,6 +180,10 @@
 .calva-sem { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0 4px; }
 .calva-sem div { background: #0d6e6e; color: #fff; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; border-radius: 6px; padding: 5px 0; }
 .calva-sem div.dom { background: #c23b2e; }
+.calva-sem .corto { display: none; }
+.calva-grid > div, .calva-sem > div { min-width: 0; }
+.calva-chip { overflow-wrap: anywhere; }
+.calva-sem div { overflow: hidden; }
 .calva-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .calva-dia { border: 1px solid #ccd6cc; border-radius: 8px; min-height: 66px; padding: 3px 4px; background: #fff; overflow: hidden; }
 .calva-dia .num { font-weight: 800; font-size: 14px; color: #22312a; }
@@ -197,7 +201,7 @@
 .calva-claves { margin-top: 12px; font-size: 11.5px; line-height: 1.5; color: #33463a; }
 .calva-claves h4 { margin: 0 0 6px; color: #0d6e6e; font-size: 12.5px; letter-spacing: 1px; }
 .calva-claves .k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; border: 1px solid rgba(0,0,0,.18); vertical-align: -1px; }
-@media (max-width: 560px) { .calva-dia { min-height: 54px; } .calva-banda .tit { font-size: 16px; } .calva-banda img { width: 42px; height: 42px; } .calva-chip { font-size: 8px; } }
+@media (max-width: 560px) { .calva-sem .largo { display: none; } .calva-sem .corto { display: inline; } .calva-dia { min-height: 54px; } .calva-banda .tit { font-size: 16px; } .calva-banda img { width: 42px; height: 42px; } .calva-chip { font-size: 8px; } }
 
                                                                                                                                                                                                                                                                                                                                                                                                                   .cal .enc { color: #9db8a2; }
                                                                                                                                                                                                                                                                                                                                                                                                                     .cal .dia { background: rgba(255, 255, 255, .055); color: #e9f2e9; }
@@ -459,8 +463,8 @@ function pintarCalendario(palapa, calendario) {
   var hoy = new Date();
   var claveHoy = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
   var html = '<div class="calva"><div class="calva-banda"><img src="logo.png" alt="Villa Arico"><div><div class="va">VILLA ARICO</div><div class="tit">Calendario · ' + esc(nombreMes(claveMes)) + '</div><div class="sub">Privada de 22 casas (3339–3360) · Parque central</div></div><div class="calva-nav"><button onclick="cambiarMesCal(-1)">‹</button><button onclick="cambiarMesCal(1)">›</button></div></div>';
-  var semana = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
-  html += '<div class="calva-sem">' + semana.map(function (d, ix) { return '<div' + (ix === 6 ? ' class="dom"' : '') + '>' + d + '</div>'; }).join('') + '</div>';
+  var semana = [['LUNES', 'LUN'], ['MARTES', 'MAR'], ['MIÉRCOLES', 'MIÉ'], ['JUEVES', 'JUE'], ['VIERNES', 'VIE'], ['SÁBADO', 'SÁB'], ['DOMINGO', 'DOM']];
+  html += '<div class="calva-sem">' + semana.map(function (d, ix) { return '<div' + (ix === 6 ? ' class="dom"' : '') + '><span class="largo">' + d[0] + '</span><span class="corto">' + d[1] + '</span></div>'; }).join('') + '</div>';
   html += '<div class="calva-grid">';
   var inicio = (primerDia.getDay() + 6) % 7;
   var diasPrev = new Date(calAnio, calMes, 0).getDate();

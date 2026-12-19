@@ -2111,6 +2111,89 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
 })();
 </script>
 
+<script>
+// ===== Proveedores: directorio para las casas, alta en Administración y estrellitas =====
+(function () {
+  function escP_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function estrellasTxt_(prom) { var r = Math.round(prom); var s = ''; for (var i = 1; i <= 5; i++) s += (i <= r ? '★' : '☆'); return s; }
+  var cargadoCasa = false, cargadoAdmin = false;
+
+  function formHtml_() {
+    return '<div class="fila">'
+      + '<label>Nombre del proveedor<br><input id="prov-nombre" type="text" style="width:100%"></label><br>'
+      + '<label>Giro o servicio<br><input id="prov-giro" type="text" style="width:100%"></label><br>'
+      + '<label>Persona de contacto<br><input id="prov-contacto" type="text" style="width:100%"></label><br>'
+      + '<label>Teléfono<br><input id="prov-telefono" type="tel" style="width:100%"></label><br>'
+      + '<label>Notas<br><input id="prov-notas" type="text" style="width:100%"></label><br>'
+      + '<button type="button" onclick="registrarProveedorFront_()">Dar de alta</button> '
+      + '<span id="prov-alta-msg" class="chiquito"></span></div>'
+      + '<div id="prov-admin-lista"><p class="chiquito">Cargando…</p></div>';
+  }
+  function asegurarTarjetas_() {
+    if (typeof tarjetaRonda_ !== 'function') return;
+    var tc = tarjetaRonda_('vista-casa', 'tarjeta-proveedores', 'Proveedores de la privada');
+    if (tc && !document.getElementById('prov-contenido')) { var d = document.createElement('div'); d.id = 'prov-contenido'; d.innerHTML = '<p class="chiquito">Cargando…</p>'; tc.appendChild(d); }
+    var ta = tarjetaRonda_('vista-admin', 'tarjeta-proveedores-admin', 'Proveedores');
+    if (ta && !document.getElementById('prov-admin')) { var d2 = document.createElement('div'); d2.id = 'prov-admin'; d2.innerHTML = formHtml_(); ta.appendChild(d2); }
+  }
+  function pintarLista_(lista, destino, conEstrellas) {
+    var el = document.getElementById(destino); if (!el) return;
+    if (!lista || !lista.length) { el.innerHTML = '<p class="chiquito">Todavía no hay proveedores registrados.</p>'; return; }
+    el.innerHTML = lista.map(function (p) {
+      var h = '<div class="fila"><b>' + escP_(p.nombre) + '</b>' + (p.giro ? ' <span class="chiquito">· ' + escP_(p.giro) + '</span>' : '') + '<br>';
+      if (p.contacto) h += '<span class="chiquito">Contacto: ' + escP_(p.contacto) + '</span><br>';
+      if (p.telefono) h += '<a href="tel:' + escP_(String(p.telefono).replace(/\s/g, '')) + '">' + escP_(p.telefono) + '</a><br>';
+      if (p.notas) h += '<span class="chiquito">' + escP_(p.notas) + '</span><br>';
+      h += '<span style="color:#d4af37;font-size:16px">' + estrellasTxt_(p.promedio) + '</span> <span class="chiquito">' + (p.evaluaciones ? (p.promedio + ' · ' + p.evaluaciones + (p.evaluaciones === 1 ? ' evaluación' : ' evaluaciones')) : 'Sin evaluaciones aún') + '</span>';
+      if (conEstrellas) {
+        h += '<br><span class="chiquito">Tu calificación:</span> <span class="prov-estrellas" data-prov="' + p.id + '">';
+        for (var i = 1; i <= 5; i++) h += '<button type="button" data-val="' + i + '" style="background:none;border:none;font-size:23px;line-height:1;cursor:pointer;color:' + (i <= p.miCalificacion ? '#d4af37' : '#7d8f80') + '">' + (i <= p.miCalificacion ? '★' : '☆') + '</button>';
+        h += '</span>';
+      }
+      return h + '</div>';
+    }).join('');
+  }
+  function cargarCasa_() {
+    google.script.run.withSuccessHandler(function (r) { pintarLista_((r && r.proveedores) || [], 'prov-contenido', true); })
+      .withFailureHandler(function () { var el = document.getElementById('prov-contenido'); if (el) el.innerHTML = '<p class="chiquito">No se pudo cargar el directorio. Reintenta en un momento.</p>'; cargadoCasa = false; })
+      .datosProveedores(sesion.token);
+  }
+  function cargarAdmin_() {
+    google.script.run.withSuccessHandler(function (r) { pintarLista_((r && r.proveedores) || [], 'prov-admin-lista', false); })
+      .withFailureHandler(function () { cargadoAdmin = false; })
+      .datosProveedores(sesion.token);
+  }
+  window.registrarProveedorFront_ = function () {
+    var v = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+    var msg = document.getElementById('prov-alta-msg');
+    google.script.run.withSuccessHandler(function (r) {
+        if (msg) msg.textContent = (r && r.mensaje) || 'Listo.';
+        ['prov-nombre', 'prov-giro', 'prov-contacto', 'prov-telefono', 'prov-notas'].forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
+        cargarAdmin_();
+      })
+      .withFailureHandler(function (e) { if (msg) msg.textContent = 'No se pudo: ' + (e && e.message ? e.message : e); })
+      .registrarProveedor(sesion.token, v('prov-nombre'), v('prov-giro'), v('prov-contacto'), v('prov-telefono'), v('prov-notas'));
+  };
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('.prov-estrellas button') : null;
+    if (!b) return;
+    var wrap = b.closest('.prov-estrellas'); if (!wrap) return;
+    google.script.run.withSuccessHandler(function () { cargarCasa_(); })
+      .withFailureHandler(function (e) { if (window.alert) alert('No se pudo calificar: ' + (e && e.message ? e.message : e)); })
+      .calificarProveedor(sesion.token, wrap.getAttribute('data-prov'), Number(b.getAttribute('data-val')));
+  });
+  function visible_(id) { var v = document.getElementById(id); return v && !v.classList.contains('oculto'); }
+  setInterval(function () {
+    try {
+      if (typeof sesion === 'undefined' || !sesion.token) { cargadoCasa = false; cargadoAdmin = false; return; }
+      asegurarTarjetas_();
+      if (visible_('vista-casa') && !cargadoCasa) { cargadoCasa = true; cargarCasa_(); }
+      if (visible_('vista-admin') && !cargadoAdmin) { cargadoAdmin = true; cargarAdmin_(); }
+    } catch (e) {}
+  }, 2000);
+})();
+</script>
+
 <style>
 .botones-privada { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px; }
 @media (max-width: 560px) { .botones-privada { grid-template-columns: repeat(2, 1fr); } }

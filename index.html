@@ -1193,7 +1193,7 @@ function pintarDetalleProyectoPublico_() {
 
 
 function detalleProyectoPublico_(p) {
-  var html = '<div class="fila"><b>' + esc(p.titulo) + '</b><br><span class="chiquito">' + esc(p.descripcion) + '</span><br><span class="etiqueta">' + esc(faseProyecto_(p.estado)) + '</span><span class="chiquito">Sí: ' + p.si + ' de 22 · se requieren ' + p.minimo + ' casas</span>';
+  var html = '<div class="fila"><b>' + esc(p.titulo) + '</b><br><span class="chiquito">' + esc(p.descripcion) + '</span><br><span class="etiqueta">' + esc(faseProyecto_(p.estado)) + '</span><span class="chiquito">Sí: ' + p.si + ' · No: ' + p.no + ' de 22 · se requieren ' + p.minimo + ' casas</span>';
   if (p.estado === 'aprobado' && p.ganador) {
     var g = null;
     (p.cotizaciones || []).forEach(function (q) { if (q.letra === p.ganador) g = q; });
@@ -1609,7 +1609,7 @@ function pintarDetalleProyectoCasa_() {
 
 
 function detalleProyectoCasa_(p) {
-  var html = '<div class="fila"><b>' + esc(p.titulo) + '</b><br><span class="chiquito">' + esc(p.descripcion) + '</span><br><span class="etiqueta">' + esc(faseProyecto_(p.estado)) + '</span><span class="chiquito">Sí: ' + p.si + ' de 22 · se requieren ' + p.minimo + ' casas</span>';
+  var html = '<div class="fila"><b>' + esc(p.titulo) + '</b><br><span class="chiquito">' + esc(p.descripcion) + '</span><br><span class="etiqueta">' + esc(faseProyecto_(p.estado)) + '</span><span class="chiquito">Sí: ' + p.si + ' · No: ' + p.no + ' de 22 · se requieren ' + p.minimo + ' casas</span>';
   if (p.estado === 'proximo') {
     html += '<br><span class="chiquito">La votación aún no abre.</span>';
   }

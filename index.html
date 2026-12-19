@@ -324,7 +324,7 @@
 <div class="tarjeta"><h2>Objetos encontrados</h2><div id="objetos-publica-hallazgos"></div></div>
 <div class="tarjeta"><h2>Objetos buscados</h2><div id="objetos-publica-perdidas"></div></div>
 </div>
-<div id="vista-casa" class="oculto">
+<div id="vista-palapa-publica" class="oculto"> <div class="saludo-barra"><div><div class="chiquito" style="color:#bcd6bf">Villa Arico</div><div class="nombre">La Palapa</div></div><button onclick="volverBienvenida()">Volver</button></div> <div class="tarjeta"><h2>Calendario de la Palapa</h2><p class="chiquito">Visible para todos: así cada quien ve qué fines de semana están apartados. Solo se muestra el tipo de evento, nunca la casa.</p><div id="palapa-publica-cal"></div></div> </div> <div id="vista-casa" class="oculto">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <div class="saludo-barra">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div class="chiquito" style="color:#bcd6bf">Villa Arico</div>
@@ -1268,11 +1268,8 @@ function cambiarMesPalapaPublico(delta) {
   if (calPalapaMes_ > 11) { calPalapaMes_ = 0; calPalapaAnio_++; }
   pintarCalendarioPalapaPublico();
 }
-var calPalapaAbierto_ = false; function alternarPalapaPublico_() { calPalapaAbierto_ = !calPalapaAbierto_; pintarCalendarioPalapaPublico(); } function pintarCalendarioPalapaPublico() {
-  var t = tarjetaRonda_('vista-bienvenida', 'publicos-palapa-tarjeta', 'Calendario de la Palapa');
-  if (!t) return;
-  var cuerpo = t.querySelector('.ronda-cuerpo');
-  if (!cuerpo) { cuerpo = document.createElement('div'); cuerpo.className = 'ronda-cuerpo'; t.appendChild(cuerpo); }
+function pintarCalendarioPalapaPublico() {
+  var cuerpo = document.getElementById('palapa-publica-cal'); if (!cuerpo) return;
   var apartados = {};
   ((datosPublicos_ && datosPublicos_.palapa) || []).forEach(function (p) { if (String(p.estado || '') === 'Confirmada') apartados[p.fecha] = p.evento || 'Apartada'; });
   var nombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -1291,7 +1288,7 @@ var calPalapaAbierto_ = false; function alternarPalapaPublico_() { calPalapaAbie
     html += '<div class="' + clase + '">' + dia + '<br><span class="chiquito">' + texto + '</span></div>';
   }
   html += '</div><p class="leyenda"><b style="color:#d4af37">Marco dorado</b>: apartada · Solo se muestra el tipo de evento, nunca la casa.</p>';
-  cuerpo.innerHTML = '<button type=\"button\" class=\"secundario\" onclick=\"alternarPalapaPublico_()\">' + (calPalapaAbierto_ ? 'Ocultar calendario ▴' : 'Ver calendario de apartados ▾') + '</button>' + (calPalapaAbierto_ ? html : '');
+  cuerpo.innerHTML = html;
 }
 function alternarProyectosPublicos_() { var c = document.getElementById('publicos-proyectos'); var b = document.getElementById('btn-proyectos-pub'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar proyectos ▴' : 'Ver proyectos ▾'; } function alternarEmergencias_() { var c = document.getElementById('emergencias-contenido'); var b = document.getElementById('btn-emergencias'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar contactos ▴' : 'Ver contactos de emergencia ▾'; } function pintarEmergencias(cfg) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  var filas = [
@@ -1525,7 +1522,7 @@ function mostrarVistaPublica_(id) {
   if (vista) vista.classList.remove('oculto');
   window.scrollTo(0, 0);
 }
-function volverBienvenida() { mostrarVistaPublica_('vista-bienvenida'); }
+function mostrarPalapaPublica() { pintarCalendarioPalapaPublico(); mostrarVistaPublica_('vista-palapa-publica'); } function volverBienvenida() { mostrarVistaPublica_('vista-bienvenida'); }
 function mostrarMascotasPublicas() {
   var d = datosPublicos_;
   var lista = d ? (d.mascotas || []) : [];
@@ -2130,11 +2127,7 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     var t = c && c.closest ? c.closest('.tarjeta') : null;
     if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  function irAPalapa_() {
-    if (typeof calPalapaAbierto_ !== 'undefined' && !calPalapaAbierto_ && typeof alternarPalapaPublico_ === 'function') alternarPalapaPublico_();
-    var t = document.getElementById('publicos-palapa-tarjeta');
-    if (t && t.scrollIntoView) setTimeout(function () { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-  }
+  
   function construir_() {
     var v = document.getElementById('vista-bienvenida');
     if (!v || document.getElementById('botones-privada')) return;
@@ -2150,7 +2143,7 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
     if (pp && pp.closest) { var tar = pp.closest('.tarjeta'); if (tar && tar.parentNode === v) ref = tar; }
     try { if (ref) v.insertBefore(grid, ref); else v.appendChild(grid); } catch (e) { v.appendChild(grid); }
     document.getElementById('bp-emergencias').addEventListener('click', irAEmergencias_);
-    document.getElementById('bp-palapa').addEventListener('click', irAPalapa_);
+    document.getElementById('bp-palapa').addEventListener('click', function () { if (typeof mostrarPalapaPublica === 'function') mostrarPalapaPublica(); });
     document.getElementById('bp-mascotas').addEventListener('click', function () { if (typeof mostrarMascotasPublicas === 'function') mostrarMascotasPublicas(); });
     document.getElementById('bp-objetos').addEventListener('click', function () { if (typeof mostrarObjetosPublicos === 'function') mostrarObjetosPublicos(); });
   }

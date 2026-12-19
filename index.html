@@ -1840,5 +1840,81 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
 </script>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <div id="modal-app" class="modal oculto"><div class="modal-tarjeta"><p id="modal-app-texto"></p><div class="modal-botones"><button type="button" id="modal-app-aceptar" onclick="cerrarModal_(true)">Aceptar</button><button type="button" id="modal-app-cancelar" class="secundario" onclick="cerrarModal_(false)">Cancelar</button></div></div></div>
 <div id="carga" class="oculto"><div class="carga-tarjeta"><video src="https://villa-arico.github.io/carga.mp4" autoplay muted loop playsinline style="width:100%;border-radius:8px;display:block;margin-bottom:10px;"></video><div id="carga-pct">Cargando… 0%</div><div class="carga-barra-cont"><div id="carga-barra"></div></div></div></div>
+<script>
+// ============================================================
+// Ajustes del front propio (2026-12-19, tras la prueba de humo
+// con Migmig):
+// 1) Pestañas: cada .barra-pestanas se envuelve en .barra-wrap
+//    con una flecha «›» y un degradado a la derecha que avisan
+//    que la barra se recorre; la flecha se apaga al llegar al
+//    final. Al mostrarse por primera vez, la barra se asoma
+//    unos píxeles y regresa (nadie nace sabiendo que se desliza).
+// 2) Video de bienvenida: reintenta play() al cargar y al primer
+//    toque (hay webviews que frenan el autoplay); si el video
+//    falla, se retira y queda la imagen, limpia.
+// ============================================================
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.barra-wrap{position:relative}'
+    + '.barra-wrap::after{content:"›";position:absolute;right:0;top:0;bottom:0;width:36px;'
+    + 'display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;'
+    + 'color:#eaf4ea;background:linear-gradient(to right, rgba(21,36,26,0), rgba(21,36,26,.96) 68%);'
+    + 'pointer-events:none;opacity:1;transition:opacity .25s;border-radius:0 8px 8px 0}'
+    + '.barra-wrap.fin::after{opacity:0}';
+  document.head.appendChild(st);
+
+  function adornar(bar) {
+    if (!bar || bar.dataset.indicador) return;
+    bar.dataset.indicador = '1';
+    var wrap = document.createElement('div');
+    wrap.className = 'barra-wrap';
+    bar.parentNode.insertBefore(wrap, bar);
+    wrap.appendChild(bar);
+    function act() {
+      var max = bar.scrollWidth - bar.clientWidth - 8;
+      wrap.classList.toggle('fin', bar.scrollLeft >= max);
+    }
+    bar.addEventListener('scroll', act, { passive: true });
+    act();
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting && !bar.dataset.asomada) {
+            bar.dataset.asomada = '1';
+            io.disconnect();
+            if (bar.scrollWidth - bar.clientWidth > 8) {
+              setTimeout(function () {
+                try {
+                  bar.scrollTo({ left: 36, behavior: 'smooth' });
+                  setTimeout(function () { bar.scrollTo({ left: 0, behavior: 'smooth' }); }, 700);
+                } catch (err) {}
+              }, 500);
+            }
+          }
+        });
+      }, { threshold: 0.4 });
+      io.observe(wrap);
+    }
+  }
+  function barrer() {
+    var bs = document.querySelectorAll('.barra-pestanas');
+    for (var i = 0; i < bs.length; i++) adornar(bs[i]);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', barrer);
+  else barrer();
+  new MutationObserver(barrer).observe(document.documentElement, { childList: true, subtree: true });
+
+  function videoHero() {
+    var v = document.querySelector('.hero video');
+    if (!v) return;
+    v.addEventListener('error', function () { v.style.display = 'none'; }, true);
+    function intentar() { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    intentar();
+    document.addEventListener('pointerdown', function () { intentar(); }, { once: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', videoHero);
+  else videoHero();
+})();
+</script>
 </body>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </html>

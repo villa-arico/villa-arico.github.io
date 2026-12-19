@@ -45,12 +45,9 @@
   body[data-estado="escarcha"] .fx-noche { opacity: 1; }
   body[data-estado="escarcha"] .fx-escarcha { opacity: 1; }
 
-  .xwing { position: absolute; top: 11%; left: -18%; width: 96px; opacity: 0; pointer-events: none; }
-  .xwing.volando { opacity: 1; animation: cruzarX 4.8s linear forwards; }
-  .xwing .bob { display: block; }
-  .xwing.volando .bob { animation: bobX 1.15s ease-in-out infinite alternate; }
-  @keyframes cruzarX { from { left: -18%; } to { left: 104%; } }
-  @keyframes bobX { from { transform: translateY(-2.5px) rotate(-1.6deg); } to { transform: translateY(3px) rotate(1.2deg); } }
+  .xwing { position: absolute; left: 50%; bottom: 12%; width: 92px; opacity: 0; pointer-events: none; transform: translateX(-50%) scale(.6); }
+  .xwing.volando { animation: despegarX 5.6s ease-in forwards; }
+  @keyframes despegarX { 0% { opacity: 0; bottom: 11%; transform: translateX(-50%) scale(.6); } 12% { opacity: 1; } 55% { transform: translateX(-53%) scale(.3); } 85% { opacity: .85; } 100% { opacity: .12; bottom: 68%; transform: translateX(-44%) scale(.07); } }
   .controles { max-width: 560px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .controles button { background: rgba(255,255,255,.08); color: #e9f2e9; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 9px 15px; font-size: 14px; cursor: pointer; }
   .controles button.activo { background: #2e9e6b; border-color: #2e9e6b; color: #fff; font-weight: 700; }
@@ -73,7 +70,7 @@
       <canvas id="lluvia"></canvas>
       <div class="fx fx-escarcha"></div>
       <div class="fx fx-relampago" id="relampago"></div>
-      <div class="xwing" id="xwing"><span class="bob"><svg viewBox="0 0 120 36" width="96" height="29" aria-hidden="true"><ellipse cx="13" cy="18" rx="10" ry="7" fill="#ff7a59" opacity=".30"/><path d="M30 13 L8 2 L12 1 L38 11 Z" fill="#22303e"/><path d="M30 23 L10 33 L14 34 L38 25 Z" fill="#22303e"/><path d="M6 18.8 C20 15.8 44 14.4 60 13.9 C66 10.8 74 11.2 78 14.1 C92 15 106 16.4 118 17.7 C118.6 17.9 118.6 18.4 118 18.6 C104 20 88 21.6 72 22.3 C60 22.8 30 21.4 6 19.6 Z" fill="#1d2937"/><path d="M62 13.7 C67 11.4 72 11.6 75.5 13.9 C70 14.6 66 14.5 62 13.7 Z" fill="#a8d8f0" opacity=".85"/><circle cx="9" cy="15.2" r="1.5" fill="#ff8a70"/><circle cx="9" cy="21" r="1.5" fill="#ff8a70"/></svg></span></div>
+      <div class="xwing" id="xwing"><svg viewBox="0 0 100 72" width="92" height="66" aria-hidden="true"><circle cx="39" cy="27" r="6.5" fill="#ff6b81" opacity=".30"/><circle cx="61" cy="27" r="6.5" fill="#ff6b81" opacity=".30"/><circle cx="39" cy="45" r="6.5" fill="#ff6b81" opacity=".30"/><circle cx="61" cy="45" r="6.5" fill="#ff6b81" opacity=".30"/><polygon points="46,30 6,4 10,1.5 50,24" fill="#1d2937"/><polygon points="54,30 94,4 90,1.5 50,24" fill="#1d2937"/><polygon points="46,42 6,68 10,70.5 50,48" fill="#1d2937"/><polygon points="54,42 94,68 90,70.5 50,48" fill="#1d2937"/><circle cx="5" cy="3" r="1.7" fill="#39485c"/><circle cx="95" cy="3" r="1.7" fill="#39485c"/><circle cx="5" cy="69" r="1.7" fill="#39485c"/><circle cx="95" cy="69" r="1.7" fill="#39485c"/><rect x="43" y="15" width="14" height="42" rx="6" fill="#232f3e"/><ellipse cx="50" cy="23" rx="4.4" ry="6" fill="#a8d8f0" opacity=".8"/><circle cx="50" cy="13.5" r="2" fill="#39485c"/><circle cx="39" cy="27" r="2.8" fill="#ff8296"/><circle cx="61" cy="27" r="2.8" fill="#ff8296"/><circle cx="39" cy="45" r="2.8" fill="#ff8296"/><circle cx="61" cy="45" r="2.8" fill="#ff8296"/></svg></div>
       <img class="logo" src="https://villa-arico.github.io/logo.png" alt="Apprico">
     </div>
   </div>
@@ -160,7 +157,7 @@
     var x = document.getElementById('xwing');
     if (!x || x.classList.contains('volando')) return;
     x.classList.add('volando');
-    setTimeout(function () { x.classList.remove('volando'); }, 5200);
+    setTimeout(function () { x.classList.remove('volando'); }, 5800);
   }
   function xwingAlAzar(prob) {
     if (Math.random() < prob) setTimeout(lanzarXwing, 4500 + Math.random() * 3500);

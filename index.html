@@ -1916,5 +1916,52 @@ bz.innerHTML = d.buzon.length ? d.buzon.slice().reverse().map(function (b) {
   else videoHero();
 })();
 </script>
+<script>
+// ============================================================
+// HUEVO DE PASCUA (aprobado por Migmig, 2026-12-18/19):
+// cinco toques sobre el hero de la Bienvenida abren
+// «Súper Carrito Paperboy» a pantalla completa
+// (juego-carrito.html, archivo hermano en el mismo sitio).
+// La ✕ lo cierra y el iframe se retira: el juego y su sonido
+// se detienen por completo.
+// ============================================================
+(function () {
+  var toques = 0, ventana = null, capa = null, marco = null;
+  function cerrar() {
+    if (!capa) return;
+    capa.style.display = 'none';
+    if (marco) { capa.removeChild(marco); marco = null; }
+    document.body.style.overflow = '';
+  }
+  function abrir() {
+    if (!capa) {
+      capa = document.createElement('div');
+      capa.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#101418;display:none';
+      var x = document.createElement('button');
+      x.textContent = '✕';
+      x.setAttribute('aria-label', 'Cerrar juego');
+      x.style.cssText = 'position:absolute;top:10px;right:10px;z-index:2;width:44px;height:44px;border-radius:50%;border:2px solid #f5f0e6;background:rgba(16,20,24,.82);color:#f5f0e6;font-size:20px;line-height:1';
+      x.addEventListener('click', cerrar);
+      capa.appendChild(x);
+      document.body.appendChild(capa);
+    }
+    marco = document.createElement('iframe');
+    marco.src = 'juego-carrito.html';
+    marco.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+    marco.setAttribute('title', 'Súper Carrito Paperboy');
+    capa.appendChild(marco);
+    capa.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var hero = e.target && e.target.closest ? e.target.closest('.hero') : null;
+    if (!hero) return;
+    toques++;
+    if (ventana) clearTimeout(ventana);
+    ventana = setTimeout(function () { toques = 0; }, 2500);
+    if (toques >= 5) { toques = 0; abrir(); }
+  });
+})();
+</script>
 </body>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </html>

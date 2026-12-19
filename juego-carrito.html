@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Súper Carrito Paperboy — Villa Arico</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#101418;overflow:hidden;}
+  #carrito-root{position:relative;width:100%;height:100%;display:flex;flex-direction:column;
+    font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f5f0e6;
+    background:#101418;box-sizing:border-box;}
+  #carrito-top{display:flex;justify-content:space-between;align-items:center;
+    padding:6px 10px;font-size:14px;background:#1b222b;}
+  #carrito-top strong{font-size:14px;letter-spacing:.3px;}
+  #carrito-hud{font-size:13px;color:#b9c4ce;font-variant-numeric:tabular-nums;}
+  #carrito-stage{position:relative;flex:1;min-height:0;}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#7ec8f7;touch-action:none;}
+  #carrito-msg{text-align:center;font-size:13px;padding:7px 10px 3px;min-height:20px;background:#101418;}
+  #carrito-controls{display:flex;gap:8px;justify-content:center;padding:6px 10px 12px;background:#101418;touch-action:none;}
+  .cbtn{flex:1;border:1px solid #3a4654;background:#232d38;color:#f5f0e6;border-radius:10px;
+    padding:15px 6px;font-size:16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}
+  .cbtn:active{background:#31405222;background:#314052;}
+  .cbtn.small{flex:0 1 auto;font-size:13px;padding:11px 12px;}
+  #carrito-sub{display:flex;gap:8px;justify-content:center;padding:0 10px 12px;background:#101418;}
+  #carrito-start{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;
+    align-items:center;justify-content:center;background:rgba(10,16,24,.72);z-index:5;text-align:center;padding:20px;}
+  #carrito-start h1{margin:0;font-size:22px;color:#ffd740;text-shadow:0 2px 0 #7a4d00;}
+  #carrito-start p{margin:0;font-size:14px;color:#e6edf3;max-width:420px;line-height:1.45;}
+  #btn-jugar{border:0;background:#2e7d32;color:#fff;font-size:18px;font-weight:700;
+    border-radius:12px;padding:14px 34px;cursor:pointer;box-shadow:0 4px 0 #1b4d1f;}
+  #btn-jugar:active{transform:translateY(2px);box-shadow:0 2px 0 #1b4d1f;}
+  #btn-demo{border:1px solid #5b6b7c;background:transparent;color:#cfd8e0;font-size:14px;
+    border-radius:12px;padding:11px 20px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="carrito-root">
+  <div id="carrito-top">
+    <strong>Súper Carrito Paperboy</strong>
+    <span id="carrito-hud">Entregas: 0/22</span>
+  </div>
+  <div id="carrito-stage">
+    <canvas id="cv" width="300" height="180"></canvas>
+    <div id="carrito-start">
+      <h1>Súper Carrito Paperboy</h1>
+      <p>Reparte los paquetes en las 22 casas de la privada (3339 a 3360), esquiva los topes,
+         cruza las zanjas de un salto y llega a la caseta. El paquete rojo con estrella te da
+         disparos de tags por 14 segundos.</p>
+      <button id="btn-jugar">JUGAR</button>
+      <button id="btn-demo">Ver demo automática</button>
+    </div>
+  </div>
+  <div id="carrito-msg">Flechas para correr (se pueden sostener) y SALTAR en pleno avance para el salto diagonal.</div>
+  <div id="carrito-controls">
+    <button class="cbtn" id="btn-left">◀</button>
+    <button class="cbtn" id="btn-jump">SALTAR</button>
+    <button class="cbtn" id="btn-right">▶</button>
+  </div>
+  <div id="carrito-sub">
+    <button class="cbtn small" id="btn-auto">Demo automática</button>
+    <button class="cbtn small" id="btn-reset">Reiniciar</button>
+    <button class="cbtn small" id="btn-snd">Sonido: sí</button>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+  var hud=document.getElementById('carrito-hud'),msg=document.getElementById('carrito-msg');
+  var startOverlay=document.getElementById('carrito-start');
+
+  // ---------- Audio 8 bits (generado por código, sin archivos) ----------
+  var AC=null,muted=false;
+  function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+    if(AC&&AC.state==='suspended')AC.resume();return AC;}
+  function tone(f0,f1,dur,type,vol,delay){
+    if(muted)return;var a=ac();if(!a)return;
+    var t=a.currentTime+(delay||0);
+    var o=a.createOscillator(),g=a.createGain();
+    o.type=type||'square';
+    o.frequency.setValueAtTime(f0,t);
+    if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+dur);
+    g.gain.setValueAtTime(vol||0.06,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+0.03);}
+  function boomSfx(){tone(300,50,0.25,'triangle',0.07);tone(180,40,0.3,'square',0.03,0.02);}
+  var SFX={
+    jump:function(){tone(280,720,0.16,'square',0.05);},
+    pkg:function(){tone(950,950,0.06,'square',0.05);tone(1420,1420,0.13,'square',0.05,0.06);},
+    power:function(){[440,554,659,880].forEach(function(f,i){tone(f,f,0.1,'square',0.06,i*0.08);});},
+    shoot:function(){tone(880,180,0.09,'square',0.04);},
+    stomp:function(){tone(240,45,0.18,'square',0.07);},
+    die:function(){tone(420,60,0.45,'sawtooth',0.045);},
+    win:function(){[523,659,784,1046,784,1046].forEach(function(f,i){tone(f,f,0.11,'square',0.06,i*0.11);});}
+  };
+
+  // ---------- Mundo ----------
+  var LW=1720,GY=160,SPD=3.2;
+  var grounds=[[0,470],[520,830],[880,1240],[1290,1720]];
+  var plats=[{x:200,y:112,w:60},{x:330,y:82,w:46},{x:560,y:106,w:60},{x:690,y:76,w:46},{x:960,y:110,w:60},{x:1090,y:80,w:46},{x:1360,y:106,w:60},{x:1480,y:78,w:46}];
+  var starPts=[{x:185,y:146},{x:985,y:146}];
+  var foePts=[{x:330,a:280,b:430},{x:650,a:560,b:800},{x:1010,a:900,b:1210},{x:1420,a:1330,b:1560}];
+  var HOUSE_COLORS=['#f6e3c5','#dceffc','#f9d5d3','#e2f0d9','#f3e5f5','#fff3d6','#e8eaf6','#fce4ec'];
+  var ROOF_COLORS=['#b5523c','#5d7fa3','#7a9e43','#8e6bbf','#c07a2c','#546e7a'];
+  var houses=[];
+  for(var hi=0;hi<22;hi++)houses.push({x:90+hi*68,num:3339+hi,delivered:false,
+    body:HOUSE_COLORS[hi%HOUSE_COLORS.length],roof:ROOF_COLORS[hi%ROOF_COLORS.length]});
+  var FW_COLORS=['#ff5252','#ffd740','#69f0ae','#40c4ff','#e040fb','#ffab40'];
+
+  var P,foes,stars,shots,fly,powerT,delivered,lives,win,over,winFrame,parts,
+      auto=false,started=false,timer=null,retries=0,frame=0,dirL=false,dirR=false;
+
+  function solids(){var s=[];grounds.forEach(function(g){s.push({x:g[0],y:GY,w:g[1]-g[0],h:22});});
+    plats.forEach(function(p){s.push({x:p.x,y:p.y,w:p.w,h:10});});return s;}
+  function reset(full){
+    P={x:20,y:GY-14,w:16,h:14,vy:0,ground:false};
+    foes=foePts.map(function(f){return{x:f.x,a:f.a,b:f.b,d:1,dead:false};});
+    shots=[];fly=[];powerT=0;frame=0;parts=[];winFrame=0;
+    if(full){delivered=0;retries=0;lives=3;
+      houses.forEach(function(h){h.delivered=false;});
+      stars=starPts.map(function(p){return{x:p.x,y:p.y,on:true};});}
+    win=false;over=false;draw(0);
+  }
+  function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+  function burst(cam){
+    var bx=1650-cam+17+(Math.random()*70-35),by=34+Math.random()*36;
+    var col=FW_COLORS[Math.floor(Math.random()*FW_COLORS.length)];
+    for(var i=0;i<26;i++){var ang=(i/26)*Math.PI*2,sp=1+Math.random()*1.7;
+      parts.push({x:bx,y:by,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:34+Math.random()*14,col:col});}
+    boomSfx();
+  }
+  function drawHouse(h,cam){
+    var x=h.x-cam;if(x<-60||x>310)return;
+    ctx.fillStyle=h.body;ctx.fillRect(x,GY-52,54,52);
+    ctx.fillStyle=h.roof;ctx.beginPath();ctx.moveTo(x-3,GY-52);ctx.lineTo(x+27,GY-68);ctx.lineTo(x+57,GY-52);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#6d4c2f';ctx.fillRect(x+22,GY-24,11,24);
+    ctx.fillStyle='#fff8e1';ctx.fillRect(x+5,GY-42,11,11);ctx.fillRect(x+39,GY-42,11,11);
+    ctx.strokeStyle='#90a4ae';ctx.strokeRect(x+5,GY-42,11,11);ctx.strokeRect(x+39,GY-42,11,11);
+    ctx.fillStyle='#37474f';ctx.fillRect(x+16,GY-38,22,10);
+    ctx.fillStyle='#ffffff';ctx.font='bold 8px sans-serif';ctx.textAlign='center';
+    ctx.fillText(String(h.num),x+27,GY-30);ctx.textAlign='left';
+    ctx.fillStyle='#455a64';ctx.fillRect(x+47,GY-14,3,14);
+    ctx.fillStyle=h.delivered?'#43a047':'#c62828';ctx.fillRect(x+43,GY-22,11,8);
+    if(h.delivered){ctx.fillStyle='#2e7d32';ctx.font='bold 11px sans-serif';ctx.fillText('✓',x+24,GY-58);}
+  }
+  function draw(cam){
+    ctx.clearRect(0,0,300,180);
+    var grd=ctx.createLinearGradient(0,0,0,180);
+    if(win){grd.addColorStop(0,'#1b2a52');grd.addColorStop(1,'#3d5a80');}
+    else{grd.addColorStop(0,'#7ec8f7');grd.addColorStop(1,'#cdeffd');}
+    ctx.fillStyle=grd;ctx.fillRect(0,0,300,180);
+    ctx.fillStyle='#ffffff';
+    [[40,20],[300,14],[620,22],[980,16],[1330,20],[1600,14]].forEach(function(c){
+      var cx=c[0]-cam*0.4;if(cx<-40||cx>340)return;
+      ctx.globalAlpha=win?0.3:0.9;
+      ctx.beginPath();ctx.arc(cx,c[1],8,0,7);ctx.arc(cx+10,c[1]+2,6,0,7);ctx.arc(cx-10,c[1]+2,6,0,7);ctx.fill();ctx.globalAlpha=1;});
+    houses.forEach(function(h){drawHouse(h,cam);});
+    grounds.forEach(function(g){ctx.fillStyle='#8a5a2b';ctx.fillRect(g[0]-cam,GY,g[1]-g[0],22);
+      ctx.fillStyle='#3fa33f';ctx.fillRect(g[0]-cam,GY,g[1]-g[0],6);});
+    plats.forEach(function(p){ctx.fillStyle='#e08a3c';ctx.fillRect(p.x-cam,p.y,p.w,10);
+      ctx.strokeStyle='#a35a1c';ctx.strokeRect(p.x-cam,p.y,p.w,10);});
+    stars.forEach(function(p){if(!p.on)return;var bob=Math.sin(frame*0.15+p.x)*1.5;var sx=p.x-cam,sy=p.y+bob;
+      ctx.fillStyle='#d32f2f';ctx.fillRect(sx,sy,13,11);
+      ctx.strokeStyle='#8e1414';ctx.strokeRect(sx,sy,13,11);
+      ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.fillText('★',sx+2,sy+10);});
+    shots.forEach(function(s){ctx.fillStyle='#1565c0';ctx.fillRect(s.x-cam,s.y,7,3);
+      ctx.fillStyle='#90caf9';ctx.fillRect(s.x-cam,s.y+1,7,1);});
+    fly.forEach(function(f){var t=f.t/13;var fx=f.x0+(f.x1-f.x0)*t;
+      var fy=f.y0+(f.y1-f.y0)*t-Math.sin(t*Math.PI)*26;
+      ctx.fillStyle='#f7b731';ctx.fillRect(fx-cam,fy,9,7);ctx.strokeStyle='#b97e10';ctx.strokeRect(fx-cam,fy,9,7);});
+    foes.forEach(function(f){if(f.dead)return;var fx=f.x-cam;
+      ctx.fillStyle='#222';ctx.beginPath();ctx.arc(fx+8,GY-2,8,Math.PI,0);ctx.fill();
+      ctx.fillStyle='#f2c230';ctx.fillRect(fx+2,GY-9,3,3);ctx.fillRect(fx+11,GY-9,3,3);});
+    var gx=1650-cam;
+    ctx.fillStyle='#2e7d32';ctx.fillRect(gx,GY-34,34,34);
+    ctx.fillStyle='#fff9c4';ctx.fillRect(gx+5,GY-26,10,12);ctx.fillRect(gx+20,GY-26,9,12);
+    ctx.fillStyle='#c62828';ctx.fillRect(gx-3,GY-40,40,7);
+    ctx.fillStyle='#fff';ctx.font='bold 7px sans-serif';ctx.fillText('CASETA',gx+1,GY-16);
+    var x=P.x-cam,y=P.y;
+    ctx.fillStyle='#f5f0e6';ctx.fillRect(x,y-6,16,8);
+    ctx.fillStyle='#2f6db3';ctx.fillRect(x+9,y-11,7,6);
+    ctx.fillStyle='#f7b731';ctx.fillRect(x+2,y-4,6,4);
+    if(powerT>0){ctx.fillStyle='#d32f2f';ctx.fillRect(x+15,y-4,5,3);}
+    ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x+4,y+3,2.6,0,7);ctx.arc(x+12,y+3,2.6,0,7);ctx.fill();
+    parts.forEach(function(pt){ctx.globalAlpha=Math.max(0,pt.life/40);
+      ctx.fillStyle=pt.col;ctx.fillRect(pt.x,pt.y,2.4,2.4);ctx.globalAlpha=1;});
+    hud.textContent='Entregas: '+delivered+'/22'+(auto?'':' · Vidas: '+lives)+(powerT>0?' · ¡Tags! '+Math.ceil(powerT/33)+'s':'')+(auto?' · Piloto automático':'');
+  }
+  function camX(){return Math.max(0,Math.min(LW-300,P.x-110));}
+  function groundAhead(){
+    var probe={x:P.x+P.w+18,y:GY-4,w:6,h:8};
+    for(var i=0;i<grounds.length;i++){var g={x:grounds[i][0],y:GY,w:grounds[i][1]-grounds[i][0],h:22};
+      if(overlap(probe,g))return true;}
+    return false;
+  }
+  function bot(){
+    if(P.ground){
+      var danger=!groundAhead();
+      if(powerT<=0)foes.forEach(function(f){if(!f.dead&&f.x>P.x&&f.x-(P.x+P.w)<34)danger=true;});
+      if(danger){P.vy=-11.5;P.ground=false;SFX.jump();}
+    }
+  }
+  function keepState(){
+    return {d:delivered,
+      houses:houses.map(function(h){return h.delivered;}),
+      stars:stars.map(function(p){return p.on;})};
+  }
+  function restoreState(k){
+    delivered=k.d;
+    houses.forEach(function(h,i){h.delivered=k.houses[i];});
+    stars.forEach(function(p,i){p.on=k.stars[i];});
+  }
+  function die(m){
+    SFX.die();
+    if(auto){retries++;msg.textContent=m+' El piloto reintenta solo. (reintento '+retries+')';
+      var k=keepState();reset(false);restoreState(k);return;}
+    lives--;
+    if(lives<=0){over=true;msg.textContent=m+' Fin del juego — entregaste '+delivered+' de 22. Toca Reiniciar para otra ruta.';draw(camX());return;}
+    msg.textContent=m+' Te quedan '+lives+' vidas.';
+    var k2=keepState();reset(false);restoreState(k2);
+  }
+  function step(){
+    frame++;
+    if(win){winFrame++;
+      if(winFrame<170&&winFrame%24===1)burst(camX());
+      parts.forEach(function(pt){pt.x+=pt.vx;pt.y+=pt.vy;pt.vy+=0.03;pt.life--;});
+      parts=parts.filter(function(pt){return pt.life>0;});
+      draw(camX());return;}
+    if(over){draw(camX());return;}
+    if(auto)bot();
+    var vx=0;
+    if(auto)vx=SPD;else{if(dirL)vx-=SPD;if(dirR)vx+=SPD;}
+    P.x+=vx;if(P.x<0)P.x=0;if(P.x>LW-16)P.x=LW-16;
+    var S=solids();
+    S.forEach(function(s){if(overlap(P,s)){if(vx>0)P.x=s.x-P.w;else if(vx<0)P.x=s.x+s.w;}});
+    P.vy+=0.8;if(P.vy>12)P.vy=12;P.y+=P.vy;P.ground=false;
+    S.forEach(function(s){if(overlap(P,s)){
+      if(P.vy>0){P.y=s.y-P.h;P.vy=0;P.ground=true;}
+      else if(P.vy<0){P.y=s.y+s.h;P.vy=0;}}});
+    if(P.y>200){die('Caíste a la zanja.');draw(camX());return;}
+    houses.forEach(function(h){
+      if(!h.delivered&&Math.abs((P.x+8)-(h.x+27))<17){
+        h.delivered=true;delivered++;
+        fly.push({x0:P.x+8,y0:P.y-4,x1:h.x+24,y1:GY-30,t:0});
+        SFX.pkg();
+        if(h.num===3341)msg.textContent='Entrega en la 3341 — ¡la casa del jefe!';
+      }});
+    fly.forEach(function(f){f.t++;});
+    fly=fly.filter(function(f){return f.t<13;});
+    if(powerT>0){powerT--;
+      if(frame%16===0){shots.push({x:P.x+P.w+2,y:P.y+5});SFX.shoot();}}
+    shots.forEach(function(s){s.x+=6;});
+    shots=shots.filter(function(s){return s.x<camX()+330&&s.x>camX()-20;});
+    var died=false;
+    foes.forEach(function(f){if(f.dead)return;
+      f.x+=f.d*0.7;if(f.x>f.b)f.d=-1;if(f.x<f.a)f.d=1;
+      for(var i=shots.length-1;i>=0;i--){var s=shots[i];
+        if(s.x>f.x-2&&s.x<f.x+18&&s.y>GY-14&&s.y<GY+2){f.dead=true;shots.splice(i,1);SFX.stomp();msg.textContent='¡Tagazo! Tope fuera de la ruta.';break;}}
+      if(f.dead||died)return;
+      var fb={x:f.x,y:GY-10,w:16,h:10};
+      if(overlap(P,fb)){
+        if(P.vy>0&&P.y+P.h-(GY-10)<9){f.dead=true;P.vy=-8;SFX.stomp();msg.textContent='¡Tope aplastado!';}
+        else died=true;}});
+    if(died){die('Un tope te detuvo en seco.');draw(camX());return;}
+    stars.forEach(function(p){if(p.on&&Math.abs(P.x+8-(p.x+6))<14&&Math.abs(P.y+4-(p.y+5))<15){
+      p.on=false;powerT=460;SFX.power();msg.textContent='¡Paquete especial! El carrito dispara tags por 14 segundos.';}});
+    if(P.x>=1642){win=true;winFrame=0;auto=false;setAutoBtn();
+      SFX.win();
+      msg.textContent=delivered>=22?'¡Ruta perfecta! Las 22 casas con su paquete y pirotecnia en la caseta.':'Nivel completado: '+delivered+' de 22 entregas, con pirotecnia en la caseta.';}
+    draw(camX());
+  }
+  function startLoop(){ac();if(!timer)timer=setInterval(step,30);}
+  function begin(autoMode){
+    ac();SFX.pkg();
+    startOverlay.style.display='none';
+    reset(true);auto=autoMode;started=true;setAutoBtn();
+    msg.textContent=autoMode?'Piloto automático repartiendo por toda la privada…':'¡A repartir! Flechas para correr y SALTAR para brincar zanjas y topes.';
+    startLoop();
+  }
+
+  // ---------- Controles táctiles multitáctil (pointer events) ----------
+  function bindHold(id,set){
+    var b=document.getElementById(id);
+    b.addEventListener('pointerdown',function(e){e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(err){}set(true);if(started)startLoop();});
+    function off(){set(false);}
+    b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+    b.addEventListener('contextmenu',function(e){e.preventDefault();});
+  }
+  bindHold('btn-left',function(v){dirL=v;});
+  bindHold('btn-right',function(v){dirR=v;});
+  function jump(){if(!started||win||over)return;startLoop();
+    if(P&&P.ground){P.vy=-11.5;P.ground=false;SFX.jump();}}
+  var jb=document.getElementById('btn-jump');
+  jb.addEventListener('pointerdown',function(e){e.preventDefault();jump();});
+  jb.addEventListener('contextmenu',function(e){e.preventDefault();});
+  cv.addEventListener('pointerdown',function(e){e.preventDefault();jump();});
+
+  // ---------- Teclado (para quien lo abra en computadora) ----------
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'){dirL=true;if(started)startLoop();}
+    else if(e.key==='ArrowRight'){dirR=true;if(started)startLoop();}
+    else if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();jump();}
+  });
+  document.addEventListener('keyup',function(e){
+    if(e.key==='ArrowLeft')dirL=false;
+    else if(e.key==='ArrowRight')dirR=false;
+  });
+
+  // ---------- Botones ----------
+  var autoBtn=document.getElementById('btn-auto');
+  function setAutoBtn(){autoBtn.textContent=auto?'Detener demo':'Demo automática';}
+  document.getElementById('btn-jugar').addEventListener('click',function(){begin(false);});
+  document.getElementById('btn-demo').addEventListener('click',function(){begin(true);});
+  autoBtn.addEventListener('click',function(){
+    if(!started){begin(true);return;}
+    if(auto){auto=false;setAutoBtn();msg.textContent='Demo detenida. Tú sigues con las flechas.';}
+    else{var k=keepState();reset(false);restoreState(k);auto=true;setAutoBtn();msg.textContent='Piloto automático al volante…';startLoop();}
+  });
+  document.getElementById('btn-reset').addEventListener('click',function(){
+    startOverlay.style.display='none';begin(auto);});
+  var sb=document.getElementById('btn-snd');
+  sb.addEventListener('click',function(){muted=!muted;sb.textContent=muted?'Sonido: no':'Sonido: sí';if(!muted){ac();SFX.pkg();}});
+
+  // Arranque externo: la página anfitriona puede llamar iniciarJuegoCarrito()
+  // (sin argumentos = jugar; con 'demo' = piloto automático).
+  window.iniciarJuegoCarrito=function(modo){begin(modo==='demo');};
+
+  reset(true); // pinta la escena en reposo detrás del botón de inicio
+})();
+</script>
+</body>
+</html>

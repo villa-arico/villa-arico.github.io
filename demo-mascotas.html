@@ -90,18 +90,6 @@
   </div>
 
   <div id="seccion-social" class="oculto">
-    <div class="tarjeta" id="solicitud-card">
-      <h2>📩 Solicitudes de amistad</h2>
-      <div class="solicitud">
-        <div class="avatar chico" style="background:#5b3a8e">🐶</div>
-        <div style="flex:1"><b>Rocky</b> quiere ser amigo de tu <b>Luna</b>.<br><span class="p-meta">«¡Nos vimos en el parque! 🐾»</span></div>
-      </div>
-      <div class="acciones">
-        <button class="btn dorado" onclick="responderSolicitud(true)">Aceptar</button>
-        <button class="btn" onclick="responderSolicitud(false)">Rechazar</button>
-      </div>
-      <p class="p-meta oculto" id="solicitud-resp"></p>
-    </div>
     <div id="feed"></div>
   </div>
 
@@ -111,7 +99,7 @@
 var YO = 'Tu casa';
 var mascotas = [
   { id: 1, nombre: 'Luna', emoji: '🐶', color: '#8e5b3a', tipo: 'Perros', meta: 'Golden Retriever · Casa A · Hembra, 3 años', bio: 'Fan #1 del parque central. Persigue pelotas y saludos por igual.', likes: 12, yoLike: false, amigos: ['Rocky', 'Nina'], comentarios: [ { de: 'Casa de Rocky', texto: '¡Luna es la reina del parque! 👑' }, { de: 'Casa de Coco', texto: 'Ayer jugaron toda la tarde 🥎' } ], amistad: 'amigos' },
-  { id: 2, nombre: 'Rocky', emoji: '🐶', color: '#5b3a8e', tipo: 'Perros', meta: 'Pug · Casa B · Macho, 5 años', bio: 'Ronca fuerte y quiere fuerte. Guardián oficial de la banqueta.', likes: 9, yoLike: false, amigos: ['Luna'], comentarios: [ { de: 'Casa de Luna', texto: 'Ese ronquido se oye desde la caseta 😴' } ], amistad: 'pendiente' },
+  { id: 2, nombre: 'Rocky', emoji: '🐶', color: '#5b3a8e', tipo: 'Perros', meta: 'Pug · Casa B · Macho, 5 años', bio: 'Ronca fuerte y quiere fuerte. Guardián oficial de la banqueta.', likes: 9, yoLike: false, amigos: [], comentarios: [ { de: 'Casa de Luna', texto: 'Ese ronquido se oye desde la caseta 😴' } ], amistad: 'entrante' },
   { id: 3, nombre: 'Nina', emoji: '🐱', color: '#3a6e8e', tipo: 'Gatos', meta: 'Gata europea · Casa C · Hembra, 2 años', bio: 'Observa la privada desde la ventana. Juzga en silencio.', likes: 15, yoLike: false, amigos: ['Luna', 'Simba'], comentarios: [ { de: 'Casa de Simba', texto: 'La jefa del tejado 🐈' } ], amistad: 'ninguna' },
   { id: 4, nombre: 'Coco', emoji: '🦜', color: '#3a8e5f', tipo: 'Otros', meta: 'Perico · Casa D · Macho, 7 años', bio: 'Saluda a la caseta mejor que nadie: «¡buenas tardes!»', likes: 7, yoLike: false, amigos: [], comentarios: [], amistad: 'ninguna' },
   { id: 5, nombre: 'Simba', emoji: '🐱', color: '#8e3a3a', tipo: 'Gatos', meta: 'Gato naranja · Casa E · Macho, 4 años', bio: 'Cazador de rayos de sol. Si hay un tapete tibio, es suyo.', likes: 4, yoLike: false, amigos: ['Nina'], comentarios: [], amistad: 'ninguna' }
@@ -147,9 +135,17 @@ function pintar() {
     h += '<div class="acciones">';
     h += '<button class="btn' + (m.yoLike ? ' activo' : '') + '" onclick="like(' + m.id + ')">' + (m.yoLike ? '❤️' : '🤍') + ' ' + m.likes + '</button>';
     h += '<button class="btn" onclick="toggleComentarios(' + m.id + ')">💬 ' + m.comentarios.length + '</button>';
-    if (m.amistad === 'ninguna') h += '<button class="btn" onclick="solicitar(' + m.id + ')">🐾 Solicitar amistad</button>';
-    if (m.amistad === 'pendiente') h += '<button class="btn enviada">⏳ Solicitud enviada</button>';
-    if (m.amistad === 'amigos') h += '<button class="btn dorado">✔ Amigos</button>';
+    if (m.id === 1) {
+      mascotas.forEach(function (o) {
+        if (o.amistad === 'entrante') h += '<div style="flex-basis:100%;background:#fdf6e0;border:1px solid #ecd27a;border-radius:12px;padding:9px 11px;font-size:13.5px">📩 <b>' + o.nombre + '</b> quiere ser amigo de Luna.<br><span style="display:inline-flex;gap:6px;margin-top:7px"><button class="btn dorado" onclick="responderEnPerfil(' + o.id + ', true)">Aceptar</button><button class="btn" onclick="responderEnPerfil(' + o.id + ', false)">Rechazar</button></span></div>';
+      });
+    }
+    if (m.id !== 1) {
+      if (m.amistad === 'ninguna') h += '<button class="btn" onclick="solicitar(' + m.id + ')">🐾 Solicitar amistad para Luna</button>';
+      if (m.amistad === 'enviada') h += '<button class="btn enviada">⏳ Solicitud de Luna enviada</button>';
+      if (m.amistad === 'entrante') h += '<button class="btn enviada">📩 Su solicitud espera respuesta en el perfil de Luna</button>';
+      if (m.amistad === 'amigos') h += '<button class="btn dorado">✔ Amigo de Luna</button>';
+    }
     h += '</div>';
     h += '<div class="comentarios oculto" id="com-' + m.id + '">';
     h += m.comentarios.map(function (c) { return '<div class="comentario"><b>' + c.de + ':</b> ' + c.texto + '</div>'; }).join('');
@@ -167,20 +163,17 @@ function comentar(id) {
   pintar();
   var el = document.getElementById('com-' + id); if (el) el.classList.remove('oculto');
 }
-function solicitar(id) { var m = mascotas.find(function (x) { return x.id === id; }); m.amistad = 'pendiente'; pintar(); }
-function responderSolicitud(acepta) {
-  var r = document.getElementById('solicitud-resp');
-  var card = document.getElementById('solicitud-card');
+function solicitar(id) { var m = mascotas.find(function (x) { return x.id === id; }); m.amistad = 'enviada'; pintar(); }
+function responderEnPerfil(id, acepta) {
+  var o = mascotas.find(function (x) { return x.id === id; });
+  var luna = mascotas[0];
   if (acepta) {
-    var luna = mascotas[0], rocky = mascotas[1];
-    if (luna.amigos.indexOf('Rocky') < 0) luna.amigos.push('Rocky');
-    rocky.amistad = 'amigos';
-    r.textContent = '✔ ¡Luna y Rocky ahora son amigos!';
+    o.amistad = 'amigos';
+    if (o.amigos.indexOf('Luna') < 0) o.amigos.push('Luna');
+    if (luna.amigos.indexOf(o.nombre) < 0) luna.amigos.push(o.nombre);
   } else {
-    r.textContent = 'Solicitud rechazada. Rocky seguirá intentándolo en el parque.';
+    o.amistad = 'ninguna';
   }
-  r.classList.remove('oculto');
-  card.querySelectorAll('.acciones, .solicitud').forEach(function (e) { e.classList.add('oculto'); });
   pintar();
 }
 pintarDirectorio('Todos');

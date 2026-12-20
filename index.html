@@ -205,7 +205,7 @@
 .chip-jardineria { background: #e7f3d7; color: #4a7c1e; } .chip-check { background: #eae3fb; color: #5b3ea8; }
 .chip-herreria { background: #e4eaef; color: #37505f; } .chip-pagos { background: #fdf3cd; color: #8a6d1a; }
 .chip-hitos { background: #fdeeda; color: #a85b14; } .chip-asueto { background: #fde3e0; color: #b3372c; }
-.chip-descanso { background: #eceff0; color: #5a6a60; } .chip-palapa { background: #f7e7c3; color: #7c5a10; }
+.chip-descanso { background: #eceff0; color: #5a6a60; } .chip-palapa { background: #f7e7c3; color: #7c5a10; } .chip-mantto { background: #f8d7d0; color: #8c2f1d; }
 .chip-general { background: #e8efe8; color: #33523a; }
 .calva-claves { margin-top: 12px; font-size: 11.5px; line-height: 1.5; color: #33463a; }
 .calva-claves h4 { margin: 0 0 6px; color: #0d6e6e; font-size: 12.5px; letter-spacing: 1px; }
@@ -494,10 +494,7 @@ function pintarCalendario(palapa, calendario) {
     porFecha[k].push(ev);
   });
   var apartados = {};
-  casaPalapa.forEach(function (p) {
-    if (String(p.estado || '') !== 'Confirmada') return;
-    apartados[String(p.fecha || '').slice(0, 10)] = p.evento;
-  });
+  var manttoC = {}; casaPalapa.forEach(function (p) { if (String(p.estado || '') !== 'Confirmada') return; var kM = String(p.fecha || '').slice(0, 10); if (/mantenimiento/i.test(String(p.evento || ''))) manttoC[kM] = p.evento; else apartados[kM] = p.evento; });
   var sinRecoleccion = { '2026-12-25': 1, '2027-01-01': 1 };
   var claveMes = calAnio + '-' + ('0' + (calMes + 1)).slice(-2);
   var primerDia = new Date(calAnio, calMes, 1);
@@ -516,7 +513,7 @@ function pintarCalendario(palapa, calendario) {
       h += '<div class="calva-chip chip-' + categoriaCal_(ev.actividad) + '">' + esc(ev.actividad) + '</div>';
     });
     if (sinRecoleccion[clave] && !(porFecha[clave] || []).length) h += '<div class="calva-chip chip-asueto">ASUETO</div>';
-    if (apartados[clave]) h += '<div class="calva-chip chip-palapa">Palapa · ' + esc(apartados[clave]) + '</div>';
+    if (manttoC[clave]) h += '<div class="calva-chip chip-mantto">🔧 ' + esc(manttoC[clave]) + '</div>'; if (apartados[clave]) h += '<div class="calva-chip chip-palapa">Palapa · ' + esc(apartados[clave]) + '</div>';
     return h + '</div>';
   }
   for (var i = inicio - 1; i >= 0; i--) {
@@ -759,11 +756,13 @@ function pintarRondaCaseta(d) {
   var t = tarjetaRonda_('vista-caseta', 'caseta-mascotas', 'Mascotas de la privada');
   if (t) { var c1 = t.querySelector('.ronda-cuerpo'); if (!c1) { c1 = document.createElement('div'); c1.className = 'ronda-cuerpo'; t.appendChild(c1); } c1.innerHTML = listaMascotas_((d.mascotas || []), false); }
   var t2 = tarjetaRonda_('vista-caseta', 'caseta-objetos', 'Objetos perdidos');
-  if (t2) { var c2 = t2.querySelector('.ronda-cuerpo'); if (!c2) { c2 = document.createElement('div'); c2.className = 'ronda-cuerpo'; t2.appendChild(c2); } c2.innerHTML = listaObjetosAdmin_((d.objetos || []), true) + '<p class="chiquito">Reportar un hallazgo desde Caseta:</p><label>Descripción</label><input id="obj-cas-descripcion" type="text"><label>Lugar</label><input id="obj-cas-lugar" type="text"><label>Disposición</label><select id="obj-cas-disposicion"><option>Lo dejé donde estaba</option><option>Lo llevé a la caseta</option><option>Lo tengo en mi casa</option></select><div style="height:10px"></div><button onclick="reportarObjetoCaseta()">Reportar hallazgo</button><div id="obj-cas-ok" class="bien"></div>'; }
+  if (t2) { var c2 = t2.querySelector('.ronda-cuerpo'); if (!c2) { c2 = document.createElement('div'); c2.className = 'ronda-cuerpo'; t2.appendChild(c2); } c2.innerHTML = listaObjetosAdmin_((d.objetos || []), true) + '<p class="chiquito">Reportar un hallazgo desde Caseta:</p><label>Descripción</label><input id="obj-cas-descripcion" type="text"><label>Lugar</label><input id="obj-cas-lugar" type="text"><label>Disposición</label><select id="obj-cas-disposicion"><option>Lo dejé donde estaba</option><option>Lo llevé a la caseta</option><option>Lo tengo en mi casa</option></select><label>Foto (opcional)</label><input id="obj-cas-foto" type="file" accept="image/*"><div style="height:10px"></div><button onclick="reportarObjetoCaseta()">Reportar hallazgo</button><div id="obj-cas-ok" class="bien"></div>'; }
 }
 function reportarObjetoCaseta() {
   conCandado(botonClic_(), function (listo) {
-    google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('obj-cas-ok', 'Hallazgo reportado.'); cargarCaseta(); }).withFailureHandler(function (e) { listo(); mostrarAviso('obj-cas-ok', 'No se pudo reportar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).reportarObjeto(sesion.token, document.getElementById('obj-cas-descripcion').value, document.getElementById('obj-cas-lugar').value, document.getElementById('obj-cas-disposicion').value, '');
+    leerFoto_('obj-cas-foto', function (b64) {
+      google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('obj-cas-ok', 'Hallazgo reportado.'); cargarCaseta(); }).withFailureHandler(function (e) { listo(); mostrarAviso('obj-cas-ok', 'No se pudo reportar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).reportarObjeto(sesion.token, document.getElementById('obj-cas-descripcion').value, document.getElementById('obj-cas-lugar').value, document.getElementById('obj-cas-disposicion').value, b64 || '');
+    });
   });
 }
 function cuerpoRonda_(vistaId, tarjetaId, titulo) {
@@ -1053,6 +1052,44 @@ function pintarListaBuzonAdmin_(cambioMes) {
   var casa = selCasa ? selCasa.value : '';
   var lista = delMes.filter(function (b) { return !casa || b.casa === casa; }).slice().reverse();
   el.innerHTML = lista.length ? lista.map(filaBuzonAdmin_).join('') : '<p class="chiquito">Sin mensajes para ese filtro.</p>';
+}
+function terminarProyectoFront(id) { if (!bloquearEnvio_(botonClic_())) return;
+  google.script.run.withSuccessHandler(function () { mostrarAviso('admin-proyectos-ok', 'Proyecto marcado como terminado.'); cargarAdmin(); }).withFailureHandler(function (e) { mostrarAviso('admin-proyectos-ok', 'No se pudo terminar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).terminarProyecto(sesion.token, id); }
+function fechaClaveFront_(fecha) {
+  var f = String(fecha || '');
+  var m = f.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  var d = new Date(f);
+  if (!isNaN(d.getTime())) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return f.slice(0, 10);
+}
+function pintarManttoPalapa_(palapa) {
+  var el = document.getElementById('palapa-mantto');
+  if (!el) return;
+  var bloqueados = (palapa || []).filter(function (p) { return String(p.estado) === 'Confirmada' && /mantenimiento/i.test(String(p.evento || '')); });
+  var html = '<h4>Mantenimiento de la palapa</h4><p class="chiquito">Bloquea un día por mantenimiento: el calendario lo muestra como no disponible, con su motivo.</p>'
+    + '<label>Fecha</label><input id="mantto-fecha" type="date">'
+    + '<label>Motivo</label><select id="mantto-motivo"><option>Pintado</option><option>Reparación</option><option>Limpieza profunda</option><option>Mantenimiento general</option><option>Otro</option></select>'
+    + '<label>Otro motivo (si aplica)</label><input id="mantto-otro" type="text">'
+    + '<div style="height:10px"></div><button onclick="bloquearManttoPalapa_()">Bloquear por mantenimiento</button>';
+  if (bloqueados.length) {
+    html += '<div>' + bloqueados.map(function (p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · ' + esc(p.evento) + '<br><button class="secundario" onclick="desbloquearManttoPalapa_(\'' + fechaClaveFront_(p.fecha) + '\')">Desbloquear</button></div>'; }).join('') + '</div>';
+  }
+  el.innerHTML = html;
+}
+function bloquearManttoPalapa_() {
+  var fecha = document.getElementById('mantto-fecha').value;
+  var motivo = document.getElementById('mantto-motivo').value;
+  var otro = document.getElementById('mantto-otro').value;
+  if (motivo === 'Otro' && otro) motivo = otro;
+  conCandado(botonClic_(), function (listo) {
+    google.script.run.withSuccessHandler(function (r) { listo(); mostrarAviso('admin-palapa-ok', (r && r.mensaje) || 'Día bloqueado.'); cargarAdmin(); }).withFailureHandler(function (e) { listo(); mostrarAviso('admin-palapa-ok', 'No se pudo bloquear: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).bloquearPalapaMantenimiento(sesion.token, fecha, motivo);
+  });
+}
+function desbloquearManttoPalapa_(fecha) {
+  conCandado(botonClic_(), function (listo) {
+    google.script.run.withSuccessHandler(function (r) { listo(); mostrarAviso('admin-palapa-ok', (r && r.mensaje) || 'Día desbloqueado.'); cargarAdmin(); }).withFailureHandler(function (e) { listo(); mostrarAviso('admin-palapa-ok', 'No se pudo desbloquear: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).desbloquearPalapaMantenimiento(sesion.token, fecha);
+  });
 }
 var TIPOS_NOMINA_FRONT_ = ['Pago quincena', 'Bono', 'Vacaciones', 'Permiso', 'Préstamo', 'Abono a préstamo', 'Otro'];
 function pintarNomina_() {
@@ -1364,7 +1401,7 @@ function pintarProyectosAdmin(proyectos) {
     html += '<br><span class="chiquito">Votación de proveedor en curso.</span><br><button onclick="cerrarProyecto(' + p.id + ')">Cerrar proyecto</button>';
   }
   if (p.estado === 'aprobado') {
-    html += '<br><span class="chiquito">Ganador: ' + esc(p.ganador) + '</span>';
+    html += '<br><span class="chiquito">Ganador: ' + esc(p.ganador) + '</span>'; html += '<br><button onclick=\"terminarProyectoFront(' + p.id + ')\">✔ Marcar terminado</button>';
   }
   var cots = p.cotizaciones || [];
   if (cots.length) {
@@ -1730,7 +1767,7 @@ function faseProyecto_(estado) {
   if (estado === 'votacion') return 'Votación de aprobación';
   if (estado === 'cotizaciones') return 'En cotizaciones';
   if (estado === 'votacion_proveedor') return 'Votación de proveedor';
-  if (estado === 'aprobado') return 'Aprobado';
+  if (estado === 'aprobado') return 'Aprobado'; if (estado === 'terminado') return 'Terminado';
   if (estado === 'rechazado') return 'Rechazado';
   return estado;
 }
@@ -1757,18 +1794,12 @@ function proyectoElegido_(donde, proyectos, nuevo) {
 
 
 var proyectosPublicos_ = [];
-function pintarProyectosPublicos(proyectos) {
-  proyectosPublicos_ = proyectos || [];
-  var el = document.getElementById('publicos-proyectos');
-  if (!proyectosPublicos_.length) {
-    el.innerHTML = '<p class="chiquito">No hay proyectos vigentes</p>';
-    return;
-  }
+function pintarProyectosPublicos(proyectos) { var todosP = proyectos || []; var terminadosP = todosP.filter(function (p) { return p.estado === 'terminado'; }); proyectosPublicos_ = todosP.filter(function (p) { return p.estado !== 'terminado'; }); var el = document.getElementById('publicos-proyectos'); var htmlT = terminadosP.length ? '<h4>✔ Proyectos terminados</h4>' + terminadosP.map(function (p) { return '<div class="fila"><b>' + esc(p.titulo) + '</b><br><span class="chiquito">Terminado' + (p.fechaCierre ? ' · ' + formatoFechaAmigable_(p.fechaCierre) : '') + '</span></div>'; }).join('') : ''; if (!proyectosPublicos_.length) { el.innerHTML = '<p class="chiquito">No hay proyectos vigentes</p>' + htmlT; return; }
   var sel = proyectoElegido_('publico', proyectosPublicos_);
   el.innerHTML = '<label>Proyecto</label><select id="publicos-proyectos-sel" onchange="elegirProyectoPublico()">' + proyectosPublicos_.map(function (p) {
     return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.titulo) + '</option>';
   }).join('') + '</select><div id="publicos-proyectos-detalle"></div>';
-  pintarDetalleProyectoPublico_();
+  pintarDetalleProyectoPublico_(); var detP = document.getElementById('publicos-proyectos-detalle'); if (detP && htmlT) detP.insertAdjacentHTML('afterend', htmlT);
 }
 
 
@@ -1814,7 +1845,7 @@ function cambiarMesPalapaPublico(delta) {
 function pintarCalendarioPalapaPublico() {
   var cuerpo = document.getElementById('palapa-publica-cal'); if (!cuerpo) return;
   var apartados = {};
-  var mantto = {}; ((datosPublicos_ && datosPublicos_.palapa) || []).forEach(function (p) { if (String(p.estado || '') !== 'Confirmada') return; if (/mantenimiento/i.test(String(p.evento || ''))) mantto[p.fecha] = true; else apartados[p.fecha] = p.evento || 'Apartada'; });
+  var mantto = {}; var manttoMotivo = {}; ((datosPublicos_ && datosPublicos_.palapa) || []).forEach(function (p) { if (String(p.estado || '') !== 'Confirmada') return; if (/mantenimiento/i.test(String(p.evento || ''))) { mantto[p.fecha] = true; manttoMotivo[p.fecha] = String(p.evento || ''); } else apartados[p.fecha] = p.evento || 'Apartada'; });
   var nombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   var anio = calPalapaAnio_, mes = calPalapaMes_;
   var primerDia = new Date(anio, mes, 1);
@@ -1829,10 +1860,9 @@ function pintarCalendarioPalapaPublico() {
     var clase = 'dia' + (mantto[clave] ? ' mantto' : (apartados[clave] ? ' evento' : '')); var texto = mantto[clave] ? 'No disponible<br>por mantenimiento' : (apartados[clave] ? 'Apartada<br>' + esc(apartados[clave]) : 'Libre');
     html += '<div class="' + clase + '">' + dia + '<br><span class="chiquito">' + texto + '</span></div>';
   }
-  html += '</div>';
-  cuerpo.innerHTML = html;
-}
-function alternarProyectosPublicos_() { var c = document.getElementById('publicos-proyectos'); var b = document.getElementById('btn-proyectos-pub'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar proyectos ▴' : 'Ver proyectos ▾'; } function alternarEmergencias_() { var c = document.getElementById('emergencias-contenido'); var b = document.getElementById('btn-emergencias'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar contactos ▴' : 'Ver contactos de emergencia ▾'; } function pintarEmergencias(cfg) {
+  var notasM = Object.keys(manttoMotivo).filter(function (k) { return k.slice(0, 7) === anio + '-' + ('0' + (mes + 1)).slice(-2); }).sort();
+  if (notasM.length) html += '<div>' + notasM.map(function (k) { var mot = manttoMotivo[k].replace(/^Mantenimiento\s*—\s*/i, ''); return '<p class="chiquito">🔧 ' + Number(k.slice(8, 10)) + ' de ' + nombres[mes].toLowerCase() + ': no disponible por mantenimiento' + (mot && mot !== manttoMotivo[k] ? ' — ' + esc(mot) : '') + '.</p>'; }).join('') + '</div>';
+  html += '</div>'; cuerpo.innerHTML = html; } function alternarProyectosPublicos_() { var c = document.getElementById('publicos-proyectos'); var b = document.getElementById('btn-proyectos-pub'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar proyectos ▴' : 'Ver proyectos ▾'; } function alternarEmergencias_() { var c = document.getElementById('emergencias-contenido'); var b = document.getElementById('btn-emergencias'); if (!c) return; var abierto = (c.classList.toggle('oculto') === false); if (b) b.textContent = abierto ? 'Ocultar contactos ▴' : 'Ver contactos de emergencia ▾'; } function pintarEmergencias(cfg) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  var filas = [
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ['Emergencias', cfg.telEmergencias],
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          ['Asociación de Colonos', cfg.telAsociacion],
@@ -2611,6 +2641,8 @@ pintarListaBuzonAdmin_();
 pa.innerHTML = '<label>Mes</label><select id="palapa-filtro-mes" onchange="pintarListaPalapaAdmin_()"></select><div id="palapa-lista"></div>';
 poblarFiltroPalapaAdmin_();
 pintarListaPalapaAdmin_();
+var pm = document.getElementById('palapa-mantto'); if (!pm) { pm = document.createElement('div'); pm.id = 'palapa-mantto'; pa.appendChild(pm); }
+pintarManttoPalapa_(d.palapa);
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               var bi = document.getElementById('admin-bitacora');
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   adminBitacora_ = d.bitacora || [];

@@ -172,6 +172,12 @@
                                                                                                                                                                                                                                                                                                                                                                                                                 .cal-mes { color: #ffffff; }
 .prov-estrellas { white-space: nowrap; }
 .prov-estrellas button { padding: 1px 2px !important; min-height: 0 !important; min-width: 0 !important; width: auto !important; font-size: 21px !important; }
+.inv-btns { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.inv-btns button { width: auto !important; padding: 4px 10px !important; min-height: 0 !important; font-size: .85em; }
+.inv-btns button.activo { background: #1d7a3a; color: #fff; }
+.hall-btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.hall-btns button { width: auto !important; padding: 4px 10px !important; min-height: 0 !important; font-size: .85em; }
+.hall-btns button.activo { background: #1d7a3a; color: #fff; }
 .calva { background: #ffffff; color: #22312a; border-radius: 14px; padding: 12px; }
 .calva-banda { background: #0d6e6e; border-radius: 10px; color: #fff; display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
 .calva-banda img { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); object-fit: cover; flex: 0 0 auto; }
@@ -760,6 +766,104 @@ function reportarObjetoCaseta() {
     google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('obj-cas-ok', 'Hallazgo reportado.'); cargarCaseta(); }).withFailureHandler(function (e) { listo(); mostrarAviso('obj-cas-ok', 'No se pudo reportar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).reportarObjeto(sesion.token, document.getElementById('obj-cas-descripcion').value, document.getElementById('obj-cas-lugar').value, document.getElementById('obj-cas-disposicion').value, '');
   });
 }
+function cuerpoRonda_(vistaId, tarjetaId, titulo) {
+  var t = tarjetaRonda_(vistaId, tarjetaId, titulo);
+  if (!t) return null;
+  var c = t.querySelector('.ronda-cuerpo');
+  if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
+  return c;
+}
+var TIPOS_HALLAZGO_FRONT_ = ['Daño perimetral', 'Portón vehicular', 'Portón peatonal', 'Biométrico', 'Puerta perimetral trasera', 'Luminaria fundida', 'Daño en juegos infantiles', 'Fauna nociva', 'Condiciones de caseta', 'Otro'];
+function pintarCasetaModulos_() {
+  var c = cuerpoRonda_('vista-caseta', 'caseta-hallazgos', 'Hallazgos en la villa');
+  if (c) c.innerHTML = '<p class="chiquito">Reporta daños o situaciones de la villa. La administración les da seguimiento.</p><label>Tipo</label><select id="hall-tipo">' + TIPOS_HALLAZGO_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select><label>Nota</label><textarea id="hall-nota" rows="3" placeholder="Qué pasa y dónde…"></textarea><label>Foto (opcional)</label><input id="hall-foto" type="file" accept="image/*"><div style="height:10px"></div><button onclick="registrarHallazgoCaseta()">Registrar hallazgo</button><div id="hall-ok" class="bien"></div><div style="height:12px"></div><div id="hall-lista"><p class="chiquito">Cargando hallazgos…</p></div>';
+  var ci = cuerpoRonda_('vista-caseta', 'caseta-inventario', 'Inventario de caseta');
+  if (ci) ci.innerHTML = '<p class="chiquito">Marca cómo está cada insumo. Lo que falte se vuelve lista de compras de la administración.</p><div id="inv-lista"><p class="chiquito">Cargando inventario…</p></div>';
+  var cc = cuerpoRonda_('vista-caseta', 'caseta-comentarios', 'Comentarios a administración');
+  if (cc) cc.innerHTML = '<p class="chiquito">Canal privado entre Caseta y Administración.</p><textarea id="com-caseta" rows="4" placeholder="Escribe tu comentario…"></textarea><div style="height:10px"></div><button onclick="enviarComentarioCasetaFront()">Enviar comentario</button><div id="com-caseta-ok" class="bien"></div>';
+  cargarHallazgos_('caseta');
+  cargarInventario_('caseta');
+}
+function registrarHallazgoCaseta() {
+  conCandado(botonClic_(), function (listo) {
+    leerFoto_('hall-foto', function (b64, nombre) {
+      google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('hall-ok', 'Hallazgo registrado.'); cargarHallazgos_('caseta'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-ok', 'No se pudo registrar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).registrarHallazgo(sesion.token, document.getElementById('hall-tipo').value, document.getElementById('hall-nota').value, b64 || '', nombre || '');
+    });
+  });
+}
+function listaHallazgosHtml_(lista, esAdmin) {
+  if (!lista || !lista.length) return '<p class="chiquito">Sin hallazgos registrados.</p>';
+  return lista.map(function (h) {
+    var botones = '';
+    if (esAdmin) botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + (h.estado === e ? 'activo' : '') + '" onclick="guardarEstadoHallazgo(' + h.id + ', \'' + e + '\', this)">' + e + '</button>'; }).join('') + '</div>';
+    return '<div class="fila">' + (h.fotoUrl ? '<img src="' + esc(fotoUrl_(h.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"> ' : '') + '<b>' + esc(h.tipo) + '</b> · ' + esc(h.estado) + '<br>' + esc(h.nota || '') + '<br><span class="chiquito">' + esc(h.fecha) + '</span>' + botones + '</div>';
+  }).join('');
+}
+function cargarHallazgos_(modo) {
+  var el = document.getElementById(modo === 'admin' ? 'hall-lista-admin' : 'hall-lista');
+  if (!el) return;
+  google.script.run.withSuccessHandler(function (d) { el.innerHTML = listaHallazgosHtml_((d && d.hallazgos) || [], modo === 'admin'); }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
+}
+function guardarEstadoHallazgo(id, estado, btn) {
+  conCandado(btn, function (listo) {
+    google.script.run.withSuccessHandler(function () { listo(); cargarHallazgos_('admin'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-admin-ok', 'No se pudo cambiar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).cambiarEstadoHallazgo(sesion.token, id, estado);
+  });
+}
+function listaInventarioHtml_(insumos, editable) {
+  if (!insumos || !insumos.length) return '<p class="chiquito">Sin insumos registrados.</p>';
+  var cats = [], g = {};
+  insumos.forEach(function (i) { if (!g[i.categoria]) { g[i.categoria] = []; cats.push(i.categoria); } g[i.categoria].push(i); });
+  return cats.map(function (cat) {
+    var filas = g[cat].map(function (i) {
+      var control = editable ? ' <span class="inv-btns">' + ['Tiene', 'Se está acabando', 'Le falta'].map(function (e) { return '<button type="button" class="' + (i.estado === e ? 'activo' : '') + '" onclick="actualizarInsumo_(' + i.id + ', \'' + e + '\', this)">' + e + '</button>'; }).join('') + '</span>' : ' · <b>' + esc(i.estado) + '</b>';
+      return '<div class="fila"><b>' + esc(i.insumo) + '</b>' + control + '</div>';
+    }).join('');
+    return '<h3>' + esc(cat) + '</h3>' + filas;
+  }).join('');
+}
+function cargarInventario_(modo) {
+  var el = document.getElementById(modo === 'admin' ? 'inv-lista-admin' : 'inv-lista');
+  if (!el) return;
+  google.script.run.withSuccessHandler(function (d) {
+    var lista = (d && d.insumos) || [];
+    if (modo === 'admin') {
+      var faltan = lista.filter(function (i) { return i.estado !== 'Tiene'; });
+      el.innerHTML = (faltan.length ? '<p><b>🛒 Lista de compras:</b> ' + faltan.map(function (i) { return esc(i.insumo) + ' (' + esc(i.estado) + ')'; }).join(' · ') + '</p>' : '<p class="chiquito">Nada pendiente de compra.</p>') + listaInventarioHtml_(lista, false);
+    } else el.innerHTML = listaInventarioHtml_(lista, true);
+  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar el inventario.</p>'; }).datosInventario(sesion.token);
+}
+function actualizarInsumo_(id, estado, btn) {
+  conCandado(btn, function (listo) {
+    google.script.run.withSuccessHandler(function () { listo(); cargarInventario_('caseta'); }).withFailureHandler(function () { listo(); cargarInventario_('caseta'); }).actualizarInventario(sesion.token, id, estado);
+  });
+}
+function enviarComentarioCasetaFront() {
+  var t = document.getElementById('com-caseta');
+  var x = t ? t.value.trim() : '';
+  if (!x) { mostrarAviso('com-caseta-ok', 'Escribe el comentario antes de enviarlo.'); return; }
+  conCandado(botonClic_(), function (listo) {
+    google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('com-caseta-ok', 'Comentario enviado a la administración.'); if (t) t.value = ''; }).withFailureHandler(function (e) { listo(); mostrarAviso('com-caseta-ok', 'No se pudo enviar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).enviarComentarioCaseta(sesion.token, x);
+  });
+}
+function pintarCasetaAdmin_() {
+  var c = cuerpoRonda_('vista-admin', 'admin-hallazgos', 'Hallazgos en la villa');
+  if (c) c.innerHTML = '<p class="chiquito">Hallazgos reportados por Caseta. Cambia su estado conforme se atienden.</p><div id="hall-admin-ok" class="bien"></div><div id="hall-lista-admin"><p class="chiquito">Cargando hallazgos…</p></div>';
+  var ci = cuerpoRonda_('vista-admin', 'admin-inventario-caseta', 'Inventario de caseta');
+  if (ci) ci.innerHTML = '<div id="inv-lista-admin"><p class="chiquito">Cargando inventario…</p></div>';
+  var cc = cuerpoRonda_('vista-admin', 'admin-comentarios-caseta', 'Comentarios de caseta');
+  if (cc) cc.innerHTML = '<div id="com-lista-admin"><p class="chiquito">Cargando comentarios…</p></div>';
+  cargarHallazgos_('admin');
+  cargarInventario_('admin');
+  cargarComentariosCaseta_();
+}
+function cargarComentariosCaseta_() {
+  var el = document.getElementById('com-lista-admin');
+  if (!el) return;
+  google.script.run.withSuccessHandler(function (d) {
+    var lista = (d && d.comentarios) || [];
+    el.innerHTML = lista.length ? lista.map(function (cm) { return '<div class="fila">' + esc(cm.texto) + '<br><span class="chiquito">' + esc(cm.fecha) + (cm.leido === 'Si' || cm.leido === 'Sí' ? ' · Leído' : ' · Sin leer') + '</span></div>'; }).join('') : '<p class="chiquito">Sin comentarios de caseta.</p>';
+  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los comentarios.</p>'; }).datosComentariosCaseta(sesion.token);
+}
 function cargarCaseta() {
   mostrarCarga_();
   google.script.run.withSuccessHandler(function (d) {
@@ -781,6 +885,7 @@ function cargarCaseta() {
       }
     }
     pintarRondaCaseta(d);
+    pintarCasetaModulos_();
     aplicarCuadricula_('vista-caseta', ORDEN_PESTANAS_CASETA_, 'caseta', ICONOS_CASETA_);
   }).withFailureHandler(function (e) { ocultarCarga_(); document.getElementById('vista-caseta').classList.remove('oculto'); aplicarCuadricula_('vista-caseta', ORDEN_PESTANAS_CASETA_, 'caseta', ICONOS_CASETA_); var bit = document.getElementById('caseta-bitacora'); if (bit) bit.innerHTML = '<p>No se pudo cargar la vista de Caseta: ' + esc(e && e.message ? e.message : 'intenta de nuevo.') + '</p>'; }).datosCaseta(sesion.token);
 }
@@ -829,6 +934,7 @@ function pintarRondaAdmin(d) {
   pintarAdminFacturas_(d);
   pintarAdminMascotas_(d);
   pintarAdminObjetos_(d);
+  pintarCasetaAdmin_();
 }
 function pintarAdminEstados_(d) {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
@@ -1136,6 +1242,21 @@ Mar y jue · 9:00–17:00 (comida 14:00–15:00)<br>
 Mié · 8:00–13:00 &nbsp;·&nbsp; Sáb · 10:00–15:00<br>
 Domingo · descanso</p>
 <p>📱 Celular: <a href="tel:7227244079">722 724 4079</a></p>
+<div style="background:#fdf6d8;border:2px solid #d9b23a;border-radius:14px;padding:10px;margin-top:10px">
+<table style="width:100%;border-collapse:separate;border-spacing:2px;font-size:11px;text-align:center">
+<tr><th style="background:#e8e3cf;border-radius:6px;padding:4px 2px;color:#5c5340">Hora</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Lun</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Mar</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Mié</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Jue</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Vie</th><th style="background:#2e7d46;color:#fff;border-radius:6px;padding:4px 2px">Sáb</th><th style="background:#c23b2e;color:#fff;border-radius:6px;padding:4px 2px">Dom</th></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">8–9</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td rowspan="2" style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td><td rowspan="9" style="background:#f6d5d0;border-radius:8px;font-weight:700;color:#c23b2e;writing-mode:vertical-rl">Descanso</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">9–10</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">10–11</td><td rowspan="5" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">11–12</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">12–13</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">13–14</td><td style="background:#fbe3a1;border-radius:8px;font-weight:700;color:#7c4a03">Comida</td><td rowspan="4" style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td><td style="background:#fbe3a1;border-radius:8px;font-weight:700;color:#7c4a03">Comida</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">14–15</td><td rowspan="2" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td style="background:#fbe3a1;border-radius:8px;font-weight:700;color:#7c4a03">Comida</td><td style="background:#fbe3a1;border-radius:8px;font-weight:700;color:#7c4a03">Comida</td><td rowspan="2" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">15–16</td><td rowspan="2" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td rowspan="2" style="background:#bfe3c6;border-radius:8px;font-weight:700;color:#14532d">Servicio</td><td rowspan="2" style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td></tr>
+<tr><td style="background:#e8e3cf;border-radius:6px;padding:3px 2px;color:#5c5340">16–17</td><td style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td><td style="background:#f4f1e6;border-radius:8px;color:#a39a7d">·</td></tr>
+</table>
+<div style="margin-top:6px;font-size:11.5px;color:#7a5b00"><span style="background:#bfe3c6;border-radius:4px;padding:1px 6px;color:#14532d;font-weight:700">Servicio</span> en turno · <span style="background:#fbe3a1;border-radius:4px;padding:1px 6px;color:#7c4a03;font-weight:700">Comida</span> su hora de comer · <span style="background:#f6d5d0;border-radius:4px;padding:1px 6px;color:#c23b2e;font-weight:700">Descanso</span> domingo</div>
+</div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
@@ -1551,8 +1672,8 @@ function ocultarCarga_() {
 }
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen de casas' };
 var ORDEN_PESTANAS_CASA_ = ['Cuenta', 'Así va la privada', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Facturas', 'Reglamento', 'Conserjería'];
-var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Enviar mensaje', 'Bitácora', 'Mascotas', 'Objetos perdidos'];
-var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Mascotas', 'Objetos perdidos'];
+var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Inventario', 'Bitácora', 'Comentarios', 'Enviar mensaje', 'Mascotas', 'Objetos perdidos'];
+var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Mascotas', 'Objetos perdidos'];
 function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#casa-estado')) return 'Cuenta';
   if (tarjeta.querySelector('#casa-resumen')) return 'Así va la privada';
@@ -1572,6 +1693,9 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#caseta-bitacora')) return 'Bitácora';
   if (tarjeta.id === 'caseta-mascotas') return 'Mascotas';
   if (tarjeta.id === 'caseta-objetos') return 'Objetos perdidos';
+  if (tarjeta.id === 'caseta-hallazgos') return 'Hallazgos';
+  if (tarjeta.id === 'caseta-inventario') return 'Inventario';
+  if (tarjeta.id === 'caseta-comentarios') return 'Comentarios';
   if (tarjeta.querySelector('#admin-resumen')) return 'Resumen de casas';
   if (tarjeta.querySelector('#admin-buzon')) return 'Buzones';
   if (tarjeta.querySelector('#admin-bitacora')) return 'Bitácora de Caseta';
@@ -1583,6 +1707,9 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.id === 'admin-facturas') return 'Facturas';
   if (tarjeta.id === 'admin-mascotas' || tarjeta.querySelector('#admin-mascotas-lista')) return 'Mascotas';
   if (tarjeta.id === 'admin-objetos') return 'Objetos perdidos';
+  if (tarjeta.id === 'admin-hallazgos') return 'Hallazgos';
+  if (tarjeta.id === 'admin-inventario-caseta') return 'Inventario de caseta';
+  if (tarjeta.id === 'admin-comentarios-caseta') return 'Comentarios de caseta';
   var h = tarjeta.querySelector('h2');
   return h ? h.textContent.trim() : 'Sección';
 }
@@ -2600,7 +2727,7 @@ function entrarCasetaTemporal_() {
 // módulo con «Volver». Si la vista se recarga con un módulo
 // abierto (p. ej. al cambiar de mes), se queda en el módulo.
 var ETIQUETAS_CUADRICULA_ = { 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería' };
-var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Enviar mensaje': 'caseta-comentarios.png', 'Bitácora': 'caseta-bitacora.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
+var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario': 'caseta-inventario.png', 'Bitácora': 'caseta-bitacora.png', 'Comentarios': 'caseta-comentarios.png', 'Enviar mensaje': 'buzon-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
 var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
 function aplicarCuadricula_(vistaId, orden, clave, iconos) {

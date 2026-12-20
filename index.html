@@ -845,6 +845,62 @@ function enviarComentarioCasetaFront() {
     google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('com-caseta-ok', 'Comentario enviado a la administración.'); if (t) t.value = ''; }).withFailureHandler(function (e) { listo(); mostrarAviso('com-caseta-ok', 'No se pudo enviar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).enviarComentarioCaseta(sesion.token, x);
   });
 }
+var CATEGORIAS_TICKET_FRONT_ = ['Caseta', 'Conserjería', 'Áreas comunes', 'Administración', 'Jardinería', 'Seguridad', 'Otro'];
+var CATEGORIAS_INV_TICKET_FRONT_ = ['Limpieza', 'Baño de caseta', 'Seguridad (EPP)', 'Herramienta básica', 'Agua', 'Jardinería ligera', 'Equipo de caseta'];
+function pintarSubidorTickets_() {
+  var c = cuerpoRonda_('vista-admin', 'admin-tickets', 'Subir tickets');
+  if (!c) return;
+  c.innerHTML = '<p class="chiquito">Sube la foto de un ticket o recibo: queda archivada en la carpeta del mes con su nombre-regla, registrada en la pestaña Tickets y, si así lo dejas marcado, sumada al reporte del mes.</p>'
+    + '<label>Fecha</label><input id="ticket-fecha" type="date">'
+    + '<label>Categoría</label><select id="ticket-categoria">' + CATEGORIAS_TICKET_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>'
+    + '<label>Concepto</label><input id="ticket-concepto" type="text" placeholder="Ej. Cinchos para los adornos de Navidad">'
+    + '<label>Monto</label><input id="ticket-monto" type="number" step="0.01" min="0" placeholder="0.00">'
+    + '<label>Descripción / uso</label><input id="ticket-descripcion" type="text" placeholder="Qué es y para qué se utilizó">'
+    + '<label>Foto del ticket</label><input id="ticket-foto" type="file" accept="image/*">'
+    + '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ticket-partida" type="checkbox" checked style="width:auto;flex:none"><label for="ticket-partida" style="margin:0">Registrar el gasto en el reporte del mes (Partidas)</label></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ticket-inventario" type="checkbox" style="width:auto;flex:none" onchange="toggleTicketInv_()"><label for="ticket-inventario" style="margin:0">¿Esto se suma al inventario de caseta?</label></div>'
+    + '<div id="ticket-inv" class="oculto"><label>Categoría del inventario</label><select id="ticket-inv-categoria">' + CATEGORIAS_INV_TICKET_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select><label>Artículo</label><input id="ticket-inv-insumo" type="text" placeholder="Nombre del artículo"></div>'
+    + '<div style="height:10px"></div><button onclick="subirTicketFront()">Subir ticket</button><div id="ticket-ok" class="bien"></div>';
+  var h = new Date();
+  var f = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0');
+  var inp = document.getElementById('ticket-fecha');
+  if (inp) inp.value = f;
+}
+function toggleTicketInv_() {
+  var on = document.getElementById('ticket-inventario').checked;
+  document.getElementById('ticket-inv').classList.toggle('oculto', !on);
+}
+function subirTicketFront() {
+  var foto = document.getElementById('ticket-foto');
+  if (!foto || !foto.files || !foto.files[0]) { mostrarAviso('ticket-ok', 'Elige primero la foto del ticket.'); return; }
+  conCandado(botonClic_(), function (listo) {
+    leerFoto_('ticket-foto', function (b64) {
+      var datos = {
+        fecha: document.getElementById('ticket-fecha').value,
+        categoria: document.getElementById('ticket-categoria').value,
+        concepto: document.getElementById('ticket-concepto').value,
+        monto: Number(document.getElementById('ticket-monto').value),
+        descripcion: document.getElementById('ticket-descripcion').value,
+        fotoBase64: b64 || '',
+        registrarPartida: document.getElementById('ticket-partida').checked,
+        aInventario: document.getElementById('ticket-inventario').checked,
+        invCategoria: document.getElementById('ticket-inv-categoria').value,
+        invInsumo: document.getElementById('ticket-inv-insumo').value
+      };
+      google.script.run.withSuccessHandler(function (r) {
+        listo();
+        var msg = 'Ticket registrado' + (r && r.nombreArchivo ? ': ' + r.nombreArchivo : '') + (r && r.partida ? ' · sumado al reporte del mes' : ' · solo como comprobante') + (r && r.inventarioId ? ' · dado de alta en el inventario de caseta' : '') + '.';
+        mostrarAviso('ticket-ok', msg);
+        document.getElementById('ticket-concepto').value = '';
+        document.getElementById('ticket-monto').value = '';
+        document.getElementById('ticket-descripcion').value = '';
+        document.getElementById('ticket-foto').value = '';
+        document.getElementById('ticket-inventario').checked = false;
+        toggleTicketInv_();
+      }).withFailureHandler(function (e) { listo(); mostrarAviso('ticket-ok', 'No se pudo subir: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).subirTicket(sesion.token, datos);
+    });
+  });
+}
 function pintarCasetaAdmin_() {
   var c = cuerpoRonda_('vista-admin', 'admin-hallazgos', 'Hallazgos en la villa');
   if (c) c.innerHTML = '<p class="chiquito">Hallazgos reportados por Caseta. Cambia su estado conforme se atienden.</p><div id="hall-admin-ok" class="bien"></div><div id="hall-lista-admin"><p class="chiquito">Cargando hallazgos…</p></div>';
@@ -935,6 +991,7 @@ function pintarRondaAdmin(d) {
   pintarAdminMascotas_(d);
   pintarAdminObjetos_(d);
   pintarCasetaAdmin_();
+  pintarSubidorTickets_();
 }
 function pintarAdminEstados_(d) {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
@@ -1673,7 +1730,7 @@ function ocultarCarga_() {
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen de casas' };
 var ORDEN_PESTANAS_CASA_ = ['Cuenta', 'Así va la privada', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Facturas', 'Reglamento', 'Conserjería'];
 var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Inventario', 'Bitácora', 'Comentarios', 'Enviar mensaje', 'Mascotas', 'Objetos perdidos'];
-var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Mascotas', 'Objetos perdidos'];
+var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Subir tickets', 'Mascotas', 'Objetos perdidos'];
 function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#casa-estado')) return 'Cuenta';
   if (tarjeta.querySelector('#casa-resumen')) return 'Así va la privada';
@@ -1705,6 +1762,7 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#admin-proyectos')) return 'Proyectos';
   if (tarjeta.id === 'admin-extraordinarios') return 'Extraordinarios';
   if (tarjeta.id === 'admin-facturas') return 'Facturas';
+  if (tarjeta.querySelector('#ticket-foto')) return 'Subir tickets';
   if (tarjeta.id === 'admin-mascotas' || tarjeta.querySelector('#admin-mascotas-lista')) return 'Mascotas';
   if (tarjeta.id === 'admin-objetos') return 'Objetos perdidos';
   if (tarjeta.id === 'admin-hallazgos') return 'Hallazgos';
@@ -2181,9 +2239,6 @@ function cargarCasa() {
     h += '<p>Total de gastos: <b>' + dinero(rep.totalGastos) + '</b></p>';
   }
   h += '<p class="chiquito">Proyectos: ' + (rep.proyectosVigentes || 0) + ' en curso · ' + (rep.proyectosTerminados || 0) + ' terminados</p>';
-  if ((rep.adeudos || []).length) {
-    h += '<h4>Casas con adeudo</h4>' + rep.adeudos.map(function (a) { return '<div class="fila">Casa <b>' + esc(a.casa) + '</b> · ' + dinero(a.monto) + '</div>'; }).join('');
-  }
   return h;
 }
 function alternarBuzon(btn) {

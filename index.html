@@ -901,6 +901,71 @@ function subirTicketFront() {
     });
   });
 }
+var TIPOS_NOMINA_FRONT_ = ['Pago quincena', 'Bono', 'Vacaciones', 'Permiso', 'Préstamo', 'Abono a préstamo', 'Otro'];
+function pintarNomina_() {
+  var c = cuerpoRonda_('vista-admin', 'admin-nomina', 'Nómina de José Manuel');
+  if (!c) return;
+  var hoy = new Date();
+  var hoyTxt = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+  var opts = TIPOS_NOMINA_FRONT_.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
+  c.innerHTML =
+    '<p class="chiquito">José Manuel Quiñonez Ávila · $10,000 al mes · quincenas los días 15 y fin de mes</p>' +
+    '<div id="nomina-resumen"></div>' +
+    '<label>Fecha<input type="date" id="nomina-fecha" value="' + hoyTxt + '"></label>' +
+    '<label>Tipo de movimiento<select id="nomina-tipo" onchange="nominaTipoCambio_()">' + opts + '</select></label>' +
+    '<label>Concepto<input type="text" id="nomina-concepto" placeholder="Ej. Quincena 16–31 de diciembre"></label>' +
+    '<label><span id="nomina-monto-label">Monto $</span><input type="number" id="nomina-monto" min="0" step="0.01" placeholder="0.00"></label>' +
+    '<label>Notas (opcional)<input type="text" id="nomina-notas" placeholder="Ej. Recibo firmado"></label>' +
+    '<button type="button" onclick="registrarNominaFront(this)">Registrar movimiento</button>' +
+    '<div id="nomina-ok"></div>' +
+    '<h4>Historial</h4><div id="nomina-lista"><p class="chiquito">Cargando…</p></div>';
+  cargarNomina_();
+}
+function nominaTipoCambio_() {
+  var t = document.getElementById('nomina-tipo').value;
+  document.getElementById('nomina-monto-label').textContent = (t === 'Vacaciones' || t === 'Permiso') ? 'Días' : 'Monto $';
+}
+function cargarNomina_() {
+  google.script.run.withSuccessHandler(function (d) {
+    var r = (d && d.resumen) || {};
+    var res = document.getElementById('nomina-resumen');
+    if (res) res.innerHTML = '<div class="rep-cifras">' +
+      '<div class="rep-cifra"><b>' + dinero(r.pagadoTotal || 0) + '</b>Pagado (quincenas y bonos)</div>' +
+      '<div class="rep-cifra"><b>' + dinero(r.saldoPrestamos || 0) + '</b>Saldo de préstamos</div>' +
+      '<div class="rep-cifra"><b>' + (r.diasVacaciones || 0) + '</b>Días de vacaciones</div>' +
+      '<div class="rep-cifra"><b>' + (r.diasPermisos || 0) + '</b>Días de permiso</div></div>';
+    var lista = document.getElementById('nomina-lista');
+    if (!lista) return;
+    var movs = (d && d.movimientos) || [];
+    if (!movs.length) { lista.innerHTML = '<p class="chiquito">Sin movimientos registrados.</p>'; return; }
+    lista.innerHTML = movs.map(function (m) {
+      var esDias = (m.tipo === 'Vacaciones' || m.tipo === 'Permiso');
+      var cant = esDias ? (m.monto + (Number(m.monto) === 1 ? ' día' : ' días')) : dinero(m.monto);
+      return '<div class="fila"><b>' + esc(m.tipo) + '</b> · ' + cant + '<br>' + esc(m.concepto) +
+        '<br><span class="chiquito">' + esc(m.fecha) + (m.notas ? ' · ' + esc(m.notas) : '') + '</span></div>';
+    }).join('');
+  }).withFailureHandler(function (e) { mostrarAviso('nomina-ok', e.message || 'No se pudo cargar la nómina', true); }).datosNomina(sesion.token);
+}
+function registrarNominaFront(btn) {
+  var datos = {
+    fecha: document.getElementById('nomina-fecha').value,
+    tipo: document.getElementById('nomina-tipo').value,
+    concepto: document.getElementById('nomina-concepto').value,
+    monto: parseFloat(document.getElementById('nomina-monto').value) || 0,
+    notas: document.getElementById('nomina-notas').value
+  };
+  conCandado(botonClic_(btn), function (listo) {
+    google.script.run.withSuccessHandler(function () {
+      listo();
+      mostrarAviso('nomina-ok', 'Movimiento registrado ✔');
+      document.getElementById('nomina-concepto').value = '';
+      document.getElementById('nomina-monto').value = '';
+      document.getElementById('nomina-notas').value = '';
+      cargarNomina_();
+    }).withFailureHandler(function (e) { listo(); mostrarAviso('nomina-ok', e.message || 'No se pudo registrar', true); })
+      .registrarNomina(sesion.token, datos);
+  });
+}
 function pintarCasetaAdmin_() {
   var c = cuerpoRonda_('vista-admin', 'admin-hallazgos', 'Hallazgos en la villa');
   if (c) c.innerHTML = '<p class="chiquito">Hallazgos reportados por Caseta. Cambia su estado conforme se atienden.</p><div id="hall-admin-ok" class="bien"></div><div id="hall-lista-admin"><p class="chiquito">Cargando hallazgos…</p></div>';
@@ -991,7 +1056,7 @@ function pintarRondaAdmin(d) {
   pintarAdminMascotas_(d);
   pintarAdminObjetos_(d);
   pintarCasetaAdmin_();
-  pintarSubidorTickets_();
+  pintarSubidorTickets_(); pintarNomina_();
 }
 function pintarAdminEstados_(d) {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
@@ -1730,7 +1795,7 @@ function ocultarCarga_() {
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen de casas' };
 var ORDEN_PESTANAS_CASA_ = ['Cuenta', 'Así va la privada', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Facturas', 'Reglamento', 'Conserjería'];
 var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Inventario', 'Bitácora', 'Comentarios', 'Enviar mensaje', 'Mascotas', 'Objetos perdidos'];
-var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Subir tickets', 'Mascotas', 'Objetos perdidos'];
+var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Accesos', 'Proyectos', 'Extraordinarios', 'Facturas', 'Subir tickets', 'Nómina de José Manuel', 'Mascotas', 'Objetos perdidos'];
 function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#casa-estado')) return 'Cuenta';
   if (tarjeta.querySelector('#casa-resumen')) return 'Así va la privada';
@@ -1762,7 +1827,7 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#admin-proyectos')) return 'Proyectos';
   if (tarjeta.id === 'admin-extraordinarios') return 'Extraordinarios';
   if (tarjeta.id === 'admin-facturas') return 'Facturas';
-  if (tarjeta.querySelector('#ticket-foto')) return 'Subir tickets';
+  if (tarjeta.querySelector('#ticket-foto')) return 'Subir tickets'; if (tarjeta.querySelector('#nomina-tipo')) return 'Nómina de José Manuel';
   if (tarjeta.id === 'admin-mascotas' || tarjeta.querySelector('#admin-mascotas-lista')) return 'Mascotas';
   if (tarjeta.id === 'admin-objetos') return 'Objetos perdidos';
   if (tarjeta.id === 'admin-hallazgos') return 'Hallazgos';

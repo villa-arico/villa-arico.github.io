@@ -948,12 +948,20 @@ function pintarTicketsConsulta_() {
       + (t.urlFotoArticulo ? ' · <a href="' + esc(t.urlFotoArticulo) + '" target="_blank" rel="noopener">🖼️ Foto de lo comprado</a>' : '') + '</div>';
   }).join('');
 }
+function mesClave_(fecha) {
+  var f = String(fecha || '');
+  var m = f.match(/^(\d{4})-(\d{2})/);
+  if (m) return m[1] + '-' + m[2];
+  var d = new Date(f);
+  if (!isNaN(d.getTime())) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  return '';
+}
 var adminPalapa_ = [];
 function poblarFiltroPalapaAdmin_() {
   var sel = document.getElementById('palapa-filtro-mes');
   if (!sel) return;
   var meses = [];
-  adminPalapa_.forEach(function (p) { var m = String(p.fecha || '').slice(0, 7); if (m && meses.indexOf(m) < 0) meses.push(m); });
+  adminPalapa_.forEach(function (p) { var m = mesClave_(p.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
   meses.sort().reverse();
   var h = new Date();
   var actual = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0');
@@ -965,7 +973,7 @@ function pintarListaPalapaAdmin_() {
   var el = document.getElementById('palapa-lista');
   if (!el) return;
   var mes = sel ? sel.value : '';
-  var lista = adminPalapa_.filter(function (p) { return !mes || String(p.fecha || '').slice(0, 7) === mes; }).slice().reverse();
+  var lista = adminPalapa_.filter(function (p) { return !mes || mesClave_(p.fecha) === mes; }).slice().reverse();
   if (!lista.length) { el.innerHTML = '<p class="chiquito">Sin eventos de palapa en ese mes.</p>'; return; }
   el.innerHTML = lista.map(function (p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · Casa ' + esc(p.casa) + ' — ' + esc(p.evento) + ' <span class="pastilla ' + (p.estado === 'Solicitada' ? 'pend' : 'ok') + '">' + esc(p.estado) + '</span>' + (p.estado === 'Solicitada' ? '<br><button onclick="confirmarPalapa(' + p.fila + ', \'Confirmada\', this)">Confirmar</button> <button class="secundario" onclick="confirmarPalapa(' + p.fila + ', \'Rechazada\', this)">Rechazar</button>' : '') + '</div>'; }).join('');
 }
@@ -975,7 +983,7 @@ function poblarFiltroHallazgosAdmin_() {
   if (!sel) return;
   var previa = sel.value || '';
   var meses = [];
-  adminHallazgos_.forEach(function (h) { var m = String(h.fecha || '').slice(0, 7); if (m && meses.indexOf(m) < 0) meses.push(m); });
+  adminHallazgos_.forEach(function (h) { var m = mesClave_(h.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
   meses.sort().reverse();
   var h = new Date();
   var actual = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0');
@@ -989,7 +997,7 @@ function pintarListaHallazgosAdmin_() {
   var selEst = document.getElementById('hall-filtro-estado');
   var mes = selMes ? selMes.value : '';
   var est = selEst ? selEst.value : '';
-  var lista = adminHallazgos_.filter(function (h) { return (!mes || String(h.fecha || '').slice(0, 7) === mes) && (!est || h.estado === est); });
+  var lista = adminHallazgos_.filter(function (h) { return (!mes || mesClave_(h.fecha) === mes) && (!est || h.estado === est); });
   el.innerHTML = lista.length ? listaHallazgosHtml_(lista, true) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
 }
 var adminBitacora_ = [];
@@ -998,7 +1006,7 @@ function poblarFiltroBitacoraAdmin_() {
   if (!sel) return;
   var previa = sel.value || '';
   var meses = [];
-  adminBitacora_.forEach(function (p) { var m = String(p.fecha || '').slice(0, 7); if (m && meses.indexOf(m) < 0) meses.push(m); });
+  adminBitacora_.forEach(function (p) { var m = mesClave_(p.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
   meses.sort().reverse();
   var h = new Date();
   var actual = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0');
@@ -1010,7 +1018,7 @@ function pintarListaBitacoraAdmin_() {
   var el = document.getElementById('bitacora-lista');
   if (!el) return;
   var mes = sel ? sel.value : '';
-  var lista = adminBitacora_.filter(function (p) { return !mes || String(p.fecha || '').slice(0, 7) === mes; }).slice().reverse();
+  var lista = adminBitacora_.filter(function (p) { return !mes || mesClave_(p.fecha) === mes; }).slice().reverse();
   if (!lista.length) { el.innerHTML = '<p class="chiquito">Sin registros de Caseta en ese mes.</p>'; return; }
   el.innerHTML = lista.map(function (p) { return '<div class="fila"><span class="etiqueta">' + esc(p.estado) + '</span> ' + '<b>Casa ' + esc(p.casa) + '</b><br>' + esc(p.detalle) + '<br><span class="chiquito">' + formatoFechaAmigable_(p.fecha) + '</span>' + (p.estado === 'Mensaje de Caseta' ? '' : (p.recibidoCasa ? '<br><span class="chiquito">Recibido por la casa ✓ ' + formatoFechaAmigable_(p.fechaRecibido) + '</span>' : '<br><span class="chiquito">Sin confirmar</span>')) + '</div>'; }).join('');
 }
@@ -1023,7 +1031,7 @@ function poblarFiltroBuzonAdmin_() {
   var sel = document.getElementById('buzon-filtro-mes');
   if (!sel) return;
   var meses = [];
-  adminBuzon_.forEach(function (b) { var m = String(b.fecha || '').slice(0, 7); if (m && meses.indexOf(m) < 0) meses.push(m); });
+  adminBuzon_.forEach(function (b) { var m = mesClave_(b.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
   meses.sort().reverse();
   sel.innerHTML = '<option value="">Todos</option>' + meses.map(function (m) { return '<option value="' + m + '">' + esc(nombreMes(m)) + '</option>'; }).join('');
 }
@@ -1033,7 +1041,7 @@ function pintarListaBuzonAdmin_(cambioMes) {
   var el = document.getElementById('buzon-lista');
   if (!el) return;
   var mes = selMes ? selMes.value : '';
-  var delMes = adminBuzon_.filter(function (b) { return !mes || String(b.fecha || '').slice(0, 7) === mes; });
+  var delMes = adminBuzon_.filter(function (b) { return !mes || mesClave_(b.fecha) === mes; });
   if (selCasa) {
     var casas = [];
     delMes.forEach(function (b) { if (casas.indexOf(b.casa) < 0) casas.push(b.casa); });
@@ -1973,7 +1981,7 @@ function ocultarCarga_() {
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen de casas' };
 var ORDEN_PESTANAS_CASA_ = ['Cuenta', 'Así va la privada', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Facturas', 'Reglamento', 'Conserjería'];
 var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Inventario', 'Bitácora', 'Comentarios', 'Enviar mensaje', 'Mascotas', 'Objetos perdidos'];
-var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Registros de app', 'Proyectos', 'Extraordinarios', 'Facturas', 'Tickets', 'Nómina de José Manuel', 'Mascotas', 'Objetos perdidos'];
+var ORDEN_PESTANAS_ADMIN_ = ['Resumen de casas', 'Saldo por casa', 'Relación de pagos (detalle)', 'Buzones', 'Bitácora de Caseta', 'Hallazgos', 'Inventario de caseta', 'Comentarios de caseta', 'Palapa', 'Reportes de cerco', 'Registros de app', 'Proyectos', 'Proveedores', 'Extraordinarios', 'Facturas', 'Tickets', 'Nómina de José Manuel', 'Mascotas', 'Objetos perdidos'];
 function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#casa-estado')) return 'Cuenta';
   if (tarjeta.querySelector('#casa-resumen')) return 'Así va la privada';
@@ -3016,7 +3024,7 @@ function entrarCasetaTemporal_() {
 // abierto (p. ej. al cambiar de mes), se queda en el módulo.
 var ETIQUETAS_CUADRICULA_ = { 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería' };
 var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario': 'caseta-inventario.png', 'Bitácora': 'caseta-bitacora.png', 'Comentarios': 'caseta-comentarios.png', 'Enviar mensaje': 'buzon-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
-var ICONOS_ADMIN_ = { 'Resumen de casas': 'privada-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario de caseta': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina de José Manuel': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
+var ICONOS_ADMIN_ = { 'Resumen de casas': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Relación de pagos (detalle)': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario de caseta': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina de José Manuel': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
 var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
 function aplicarCuadricula_(vistaId, orden, clave, iconos) {

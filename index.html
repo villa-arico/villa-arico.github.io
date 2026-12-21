@@ -3098,10 +3098,7 @@ function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   (orden || []).forEach(function (titulo) {
     if (porTitulo[titulo] && !agregados[titulo]) { agregarBoton(titulo); agregados[titulo] = 1; }
   });
-  tarjetas.forEach(function (tj) {
-    var ti = tituloPestana_(tj);
-    if (!agregados[ti]) { agregarBoton(ti); agregados[ti] = 1; }
-  });
+  tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (!agregados[ti]) { agregarBoton(ti); agregados[ti] = 1; } });
   if (cuadriculaAbierta_[clave] && porTitulo[cuadriculaAbierta_[clave]]) abrirModulo_(vistaId, cuadriculaAbierta_[clave], clave);
   else cerrarModulo_(vistaId, clave);
 }

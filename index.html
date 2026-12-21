@@ -3165,7 +3165,7 @@ var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
         var ext = 0; (d.extraordinarios || []).forEach(function (x) { if (String(x.estado) !== 'Pagado') ext += Number(x.monto) || 0; });
         var gastosT = 0; (ticketsCacheAdmin_ || []).forEach(function (t) { if (t.mes === mesAdmin) gastosT += Number(t.monto) || 0; });
         var gastosN = 0; ((nominaCacheAdmin_ && nominaCacheAdmin_.movimientos) || []).forEach(function (m) { if (String(m.fecha).indexOf(mesAdmin) === 0 && (m.tipo === 'Pago quincena' || m.tipo === 'Bono')) gastosN += Number(m.monto) || 0; });
-        el.innerHTML = '<p class="chiquito">La foto financiera de la privada en ' + esc(mesLargo_(mesAdmin)) + '. Los gastos son los registrados en el portal (tickets y nómina); cambia el mes arriba, en Resumen Mensual, y vuelve a entrar.</p>'
+        el.innerHTML = '<p class="chiquito">La foto financiera de la privada en ' + esc(nombreMes(mesAdmin)) + '. Los gastos son los registrados en el portal (tickets y nómina); cambia el mes arriba, en Resumen Mensual, y vuelve a entrar.</p>'
           + '<div class="fila"><b>Cobrado en el mes:</b> ' + dinero(cobrado) + '</div>'
           + '<div class="fila"><b>Por cobrar del mes:</b> ' + dinero(porCobrar) + '</div>'
           + '<div class="fila"><b>Gastos del mes:</b> ' + dinero(gastosT + gastosN) + ' <span class="chiquito">(tickets ' + dinero(gastosT) + ' · nómina ' + dinero(gastosN) + ')</span></div>'

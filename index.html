@@ -636,7 +636,18 @@ function pintarRondaCasa(d) {
     if (e.fechaPago) html += '<p>Fecha de pago: <b>' + formatoFechaAmigable_(e.fechaPago) + '</b></p>';
     if (e.tardio) html += '<p>🚩 Pago tardío' + (e.recargo ? ' · Recargo sugerido: <b>' + dinero(e.recargo) + '</b> (5%, solo informativo)' : '') + '</p>';
   } else { html += '<p>Sin registro de cuota todavía.</p>'; }
-  html += '<p><b>' + (d.saldo > 0 ? 'Saldo pendiente: ' + dinero(d.saldo) : 'Estás al corriente') + '</b></p>';
+  if (d.saldo > 0) {
+    var cuotaNeta_ = e ? (e.estado === 'Pagado' ? 0 : Number(e.cuota || 0)) : 0;
+    var vencido_ = Math.round((Number(d.saldo) - cuotaNeta_) * 100) / 100;
+    if (vencido_ > 0.005) {
+      html += '<div class="saldo-vencido"><span>Saldo vencido</span><a href="#" onclick="irADetalleSaldo_(); return false;">' + dinero(vencido_) + '</a></div>';
+      html += '<p class="pago-esperado">Pago esperado: <b>' + dinero(d.saldo) + '</b></p>';
+    } else if (Number(d.saldo) < cuotaNeta_ - 0.005) {
+      html += '<p class="pago-esperado">Pago esperado: <b>' + dinero(d.saldo) + '</b> <span class="chiquito">(traes saldo a favor de ' + dinero(cuotaNeta_ - Number(d.saldo)) + ')</span></p>';
+    }
+  } else {
+    html += '<p><b>Estás al corriente</b></p>';
+  }
   if ((d.extraordinarios || []).length) { html += '<h3>Pagos extraordinarios</h3>' + d.extraordinarios.map(function (x) { return '<div class="fila"><b>' + esc(x.concepto) + '</b><br>' + formatoFechaAmigable_(x.fecha) + ' · ' + dinero(x.monto) + ' · <span class="pastilla ' + (x.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + esc(x.estado) + '</span></div>'; }).join(''); }
   if ((d.estados || []).length > 1) { html += '<h3>Historial</h3>' + d.estados.map(function (s) { return '<div class="fila">' + esc(nombreMes(s.mes)) + ' · ' + dinero(s.cuota) + ' · ' + esc(s.estado) + (s.tardio ? ' 🚩 Pago tardío' : '') + '</div>'; }).join(''); }
   document.getElementById('casa-estado').innerHTML = html;
@@ -3344,6 +3355,11 @@ function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-appri
 
 <style>
 .boton-paq-pendiente{width:auto;display:inline-block;margin-top:6px;background:#e9c46a;color:#22301f;font-weight:700;border:2px solid #b98a1c;border-radius:12px;padding:10px 16px}
+.saldo-vencido{margin:10px 0 2px;padding:10px 12px;border:2px solid #b98a1c;border-radius:12px;background:rgba(233,196,106,.12)}
+.saldo-vencido span{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#e9c46a}
+.saldo-vencido a{font-size:27px;font-weight:800;color:#e9c46a;text-decoration:underline}
+.pago-esperado{font-size:17px;margin:8px 0}
+.destello{outline:3px solid #e9c46a;outline-offset:3px;border-radius:8px}
 #visor-doc{position:fixed;inset:0;background:rgba(20,24,20,.96);z-index:9998;display:none;flex-direction:column}
 #visor-doc.abierto{display:flex}
 #visor-doc .visor-barra{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#22301f;color:#fff}
@@ -3377,6 +3393,19 @@ function verDocumento_(url, titulo) {
   document.getElementById('visor-marco').src = previa;
   v.className = 'abierto';
   document.body.style.overflow = 'hidden';
+}
+function irADetalleSaldo_() {
+  var vista = document.getElementById('vista-casa');
+  if (!vista) return;
+  var destino = null;
+  var hs = vista.querySelectorAll('h3');
+  for (var i = 0; i < hs.length; i++) { if ((hs[i].textContent || '').indexOf('extraordinarios') >= 0) { destino = hs[i]; break; } }
+  if (!destino) for (var j = 0; j < hs.length; j++) { if ((hs[j].textContent || '').indexOf('Historial') >= 0) { destino = hs[j]; break; } }
+  if (destino) {
+    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    destino.classList.add('destello');
+    setTimeout(function () { destino.classList.remove('destello'); }, 2600);
+  }
 }
 function cerrarVisor_() {
   var v = document.getElementById('visor-doc');

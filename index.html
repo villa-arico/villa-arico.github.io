@@ -644,7 +644,9 @@ function pintarRondaCasa(d) {
     if (e.fechaPago) html += '<p>Fecha de pago: <b>' + formatoFechaAmigable_(e.fechaPago) + '</b></p>';
     if (e.tardio) html += '<p>🚩 Pago tardío' + (e.recargo ? ' · Recargo sugerido: <b>' + dinero(e.recargo) + '</b> (5%, solo informativo)' : '') + '</p>';
   } else { html += '<p>Sin registro de cuota todavía.</p>'; }
-  if (d.saldo > 0) {
+  var ultimoMes_ = (d.meses || []).slice().sort().pop();
+  var esMesActual_ = !!ultimoMes_ && d.mes === ultimoMes_;
+  if (esMesActual_ && d.saldo > 0) {
     var cuotaNeta_ = e ? (e.estado === 'Pagado' ? 0 : Number(e.cuota || 0)) : 0;
     var vencido_ = Math.round((Number(d.saldo) - cuotaNeta_) * 100) / 100;
     if (vencido_ > 0.005) {
@@ -653,7 +655,7 @@ function pintarRondaCasa(d) {
     } else if (Number(d.saldo) < cuotaNeta_ - 0.005) {
       html += '<p class="pago-esperado">Pago esperado: <b>' + dinero(d.saldo) + '</b> <span class="chiquito">(traes saldo a favor de ' + dinero(cuotaNeta_ - Number(d.saldo)) + ')</span></p>';
     }
-  } else {
+  } else if (esMesActual_) {
     html += '<p><b>Estás al corriente</b></p>';
   }
   if ((d.extraordinarios || []).length) { html += '<h3>Pagos extraordinarios</h3>' + d.extraordinarios.map(function (x) { return '<div class="fila"><b>' + esc(x.concepto) + '</b><br>' + formatoFechaAmigable_(x.fecha) + ' · ' + dinero(x.monto) + ' · <span class="pastilla ' + (x.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + esc(x.estado) + '</span></div>'; }).join(''); }

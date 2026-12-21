@@ -1667,6 +1667,10 @@ Domingo · descanso</p>
 <h2 id="admin-ficha-titulo">Ficha de casa</h2>
 <div id="admin-ficha"><p class="chiquito">Elige una casa en Resumen Mensual o en Saldo por casa.</p></div>
 </div>
+<div class="tarjeta sin-boton oculto">
+<h2 id="admin-extracto-titulo">Extracto histórico</h2>
+<div id="admin-extracto"></div>
+</div>
 <div class="tarjeta">
 <h2>Accesos a Apprico</h2>
 <div id="admin-accesos"></div>
@@ -2037,7 +2041,7 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.id === 'caseta-hallazgos') return 'Hallazgos';
   if (tarjeta.id === 'caseta-inventario') return 'Inventario';
   if (tarjeta.id === 'caseta-comentarios') return 'Comentarios';
-  if (tarjeta.querySelector('#admin-ficha')) return 'Ficha de casa'; if (tarjeta.querySelector('#admin-cat-finanzas')) return 'Categoría Finanzas';
+  if (tarjeta.querySelector('#admin-ficha')) return 'Ficha de casa'; if (tarjeta.querySelector('#admin-extracto')) return 'Extracto histórico'; if (tarjeta.querySelector('#admin-cat-finanzas')) return 'Categoría Finanzas';
         if (tarjeta.querySelector('#admin-cat-ingresos')) return 'Categoría Ingresos';
         if (tarjeta.querySelector('#admin-cat-egresos')) return 'Categoría Egresos';
         if (tarjeta.querySelector('#admin-cat-servicios')) return 'Categoría Servicios';
@@ -3228,35 +3232,79 @@ function abrirFichaCasa_(casa) {
   if (cont) cont.innerHTML = '<p class="chiquito">Cargando la ficha…</p>';
   google.script.run.withSuccessHandler(function (f) { pintarFichaCasa_(f); }).withFailureHandler(function (e) { var c2 = document.getElementById('admin-ficha'); if (c2) c2.innerHTML = '<p class="error">No se pudo cargar la ficha: ' + esc(e && e.message ? e.message : 'intenta de nuevo.') + '</p>'; }).fichaCasa(sesion.token, casa);
 }
+var fichaActual_ = null;
+function lineaFicha_(l, frase) {
+  return '<tr><td>' + esc(frase) + (l.respaldo ? ' <a href="' + esc(l.respaldo) + '" target="_blank" rel="noopener">📄</a>' : '') + '</td><td style="text-align:right">' + dinero(l.monto) + '</td></tr>';
+}
+function fraseLinea_(tipo, l) {
+  var mes = nombreMes(l.mes);
+  if (tipo === 'cuota') return (l.parcial ? 'Mensualidad de ' + mes + ' pagada parcialmente — faltan' : 'Mensualidad de ' + mes + ' no pagada');
+  if (tipo === 'recargo') return 'Recargo del 5% por pago tardío en el mes de ' + mes + (l.parcial ? ' (saldo del recargo)' : '');
+  if (tipo === 'extraordinaria') return 'Cuota extraordinaria del ' + String(l.detalle || '').toLowerCase() + ' de ' + mes + (l.parcial ? ' — saldo pendiente' : ' no pagada');
+  if (tipo === 'adicional') return 'Cargo adicional según el resumen de NDOMI de ' + mes;
+  return 'Ajuste según el resumen de NDOMI de ' + mes;
+}
 function pintarFichaCasa_(f) {
+  fichaActual_ = f;
   var cont = document.getElementById('admin-ficha');
   if (!cont) return;
-  var total = (f.adeudoCuotas || 0) + (f.adeudoExtra || 0);
+  var cj = f.cajones || { mensualidades: [], recargos: [], extraordinarias: [], adicionales: [], ajustes: [] };
+  function suma(arr) { return (arr || []).reduce(function (a, l) { return a + l.monto; }, 0); }
   var html = '<p><b>Casa ' + esc(f.casa) + '</b>' + (f.nombre ? ' · ' + esc(f.nombre) : '') + '</p>';
-  html += '<p class="chiquito">Historia reconstruida de los resúmenes mensuales de NDOMI hasta noviembre de 2026; desde diciembre de 2026 es la administración de Anabel. Los meses marcados ◌ son reconstruidos: sus saldos están anclados a documentos, pero la distribución interna es convencional. Todo sujeto a aclaración.</p>';
-  if (total > 0) {
-    html += '<p>🔴 <b>Adeudo total: ' + dinero(total) + '</b>';
-    if (f.adeudoCuotas > 0) html += ' · Cuotas: ' + dinero(f.adeudoCuotas) + (f.atrasoDesde ? ' (con saldo pendiente desde ' + esc(nombreMes(f.atrasoDesde)) + ')' : '');
-    if (f.adeudoExtra > 0) html += ' · Extraordinarios: ' + dinero(f.adeudoExtra);
-    html += '</p>';
+  if (f.saldoFinal < 0) {
+    html += '<p>🟢 <b>Saldo a favor: ' + dinero(-f.saldoFinal) + '</b> según la cadena de resúmenes.</p>';
+  } else if (f.adeudoTotal > 0) {
+    html += '<p style="font-size:1.25em">🔴 <b>Adeudo total: ' + dinero(f.adeudoTotal) + '</b></p>';
   } else {
-    html += '<p>🟢 <b>Al corriente.</b> Sin adeudo de cuotas ni de extraordinarios.</p>';
+    html += '<p>🟢 <b>Sin adeudo.</b></p>';
+    if (f.residuo < -0.01) html += '<p class="chiquito">La cadena de resúmenes de NDOMI dejaba ' + dinero(-f.residuo) + ' sin explicar; quedó absorbido en la entrega-recepción.</p>';
   }
-  var filas = (f.historial || []).slice().reverse();
-  html += '<div style="overflow-x:auto"><table><tr><th>Mes</th><th>Cargo</th><th>Pago</th><th>Saldo</th><th>Notas</th></tr>' + filas.map(function (h) {
-    var notas = [];
-    if (h.reconstruido) notas.push('◌ Reconstruido');
-    if (h.excedente > 0) notas.push('Incluye extraordinaria/recargo por ' + dinero(h.excedente));
-    if (h.cargos > 0 && h.pagos >= h.cargos) notas.push('Cubierto');
-    else if (h.cargos > 0 && h.pagos <= 0) notas.push('Sin pago');
-    else if (h.cargos > 0 && h.pagos < h.cargos) notas.push('Pago parcial');
-    return '<tr><td>' + esc(nombreMes(h.mes)) + '</td><td>' + dinero(h.cargos) + '</td><td>' + dinero(h.pagos) + '</td><td>' + (h.saldo > 0 ? dinero(h.saldo) : '—') + '</td><td>' + esc(notas.join(' · ')) + '</td></tr>';
+  function cajon(titulo, arr, tipo, sub) {
+    if (!arr || !arr.length) return '';
+    var h = '<h3>' + titulo + ' — ' + dinero(suma(arr)) + '</h3>';
+    if (sub) h += '<p class="chiquito">' + sub + '</p>';
+    h += '<table>' + arr.map(function (l) { return lineaFicha_(l, fraseLinea_(tipo, l)); }).join('') + '</table>';
+    return h;
+  }
+  html += cajon('Mensualidades', cj.mensualidades, 'cuota', cj.mensualidades.length ? cj.mensualidades.length + (cj.mensualidades.length === 1 ? ' mensualidad vencida' : ' mensualidades vencidas') : '');
+  html += cajon('Recargos', cj.recargos, 'recargo', '');
+  html += cajon('Extraordinarias y proyectos', cj.extraordinarias, 'extraordinaria', '');
+  html += cajon('Otros cargos', cj.adicionales, 'adicional', '');
+  html += cajon('Ajustes', cj.ajustes, 'ajuste', '');
+  if (f.residuo > 0.01) html += '<p>⚖️ <b>Diferencias y saldos anteriores en los resúmenes de NDOMI: ' + dinero(f.residuo) + '</b><br><span class="chiquito">Sin explicación en los documentos; sujeto a aclaración con NDOMI.</span></p>';
+  if (f.entrega && !f.discrepanciaEntrega) html += '<p class="chiquito">✔ Adeudo confirmado en la entrega-recepción de NDOMI (30 de noviembre de 2026).</p>';
+  if (f.discrepanciaEntrega && f.entrega) html += '<p>⚠️ <b>Caso en aclaración:</b> en la entrega, NDOMI reportó ' + dinero(f.entrega.monto) + '; la cadena de sus propios resúmenes cierra en ' + (f.saldoFinal < 0 ? dinero(-f.saldoFinal) + ' a favor' : dinero(f.saldoFinal)) + '.</p>';
+  html += '<p><button type="button" onclick="abrirExtractoCasa_()">Ver extracto histórico completo</button></p>';
+  html += '<p class="chiquito">Cada renglón se acredita con el resumen de NDOMI de su mes (📄). Todo sujeto a aclaración.</p>';
+  cont.innerHTML = html;
+}
+function abrirExtractoCasa_() {
+  if (!fichaActual_) return;
+  abrirModulo_('vista-admin', 'Extracto histórico', 'admin');
+  var tit = document.getElementById('admin-extracto-titulo');
+  if (tit) tit.textContent = 'Extracto histórico — Casa ' + fichaActual_.casa;
+  pintarExtractoCasa_(fichaActual_);
+}
+function pintarExtractoCasa_(f) {
+  var cont = document.getElementById('admin-extracto');
+  if (!cont) return;
+  var cj = f.cajones || {};
+  var todas = [];
+  [['cuota', cj.mensualidades], ['recargo', cj.recargos], ['extraordinaria', cj.extraordinarias], ['adicional', cj.adicionales], ['ajuste', cj.ajustes]].forEach(function (par) {
+    (par[1] || []).forEach(function (l) { todas.push({ tipo: par[0], l: l }); });
+  });
+  todas.sort(function (a, b) { return a.l.mes < b.l.mes ? -1 : 1; });
+  var html = '<p><b>Casa ' + esc(f.casa) + '</b>' + (f.nombre ? ' · ' + esc(f.nombre) : '') + ' — adeudo total: <b>' + dinero(Math.max(0, f.saldoFinal)) + '</b></p>';
+  if (todas.length) {
+    html += '<h3>De dónde sale el adeudo</h3><table>' + todas.map(function (t) { return lineaFicha_(t.l, fraseLinea_(t.tipo, t.l)); }).join('') + '</table>';
+    if (f.residuo > 0.01) html += '<p>Diferencias y saldos anteriores en los resúmenes de NDOMI: <b>' + dinero(f.residuo) + '</b> (sin explicación en los documentos).</p>';
+  } else if (f.adeudoTotal <= 0) {
+    html += '<p>🟢 Sin adeudo que explicar.</p>';
+  }
+  html += '<h3>Historia mes a mes</h3><div style="overflow-x:auto"><table><tr><th>Mes</th><th>Cargo</th><th>Pago</th><th>Saldo</th><th></th></tr>' + (f.extracto || []).map(function (h) {
+    return '<tr><td>' + esc(nombreMes(h.mes)) + (h.reconstruido ? ' ◌' : '') + '</td><td>' + dinero(h.cargos) + '</td><td>' + dinero(h.pagos) + '</td><td>' + (h.saldo > 0 ? dinero(h.saldo) : '—') + '</td><td>' + (h.respaldo ? '<a href="' + esc(h.respaldo) + '" target="_blank" rel="noopener">📄 Resumen</a>' : '') + '</td></tr>';
   }).join('') + '</table></div>';
-  if (f.extraordinarios && f.extraordinarios.length) {
-    html += '<h3>Cuotas extraordinarias</h3><table><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Estado</th></tr>' + f.extraordinarios.map(function (x) {
-      return '<tr><td>' + esc(x.fecha) + '</td><td>' + esc(x.concepto) + '</td><td>' + dinero(x.monto) + '</td><td>' + esc(x.estado) + '</td></tr>';
-    }).join('') + '</table>';
-  }
+  html += '<p class="chiquito">Historia según los resúmenes mensuales de NDOMI; desde diciembre de 2026, administración de Anabel. ◌ Mes reconstruido: saldos anclados a documentos, distribución interna convencional. 📄 = el documento de NDOMI que acredita los cargos de ese mes.</p>';
   cont.innerHTML = html;
 }
 function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-apprico'); if (ov) ov.style.display = 'none'; }

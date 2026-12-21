@@ -3313,5 +3313,59 @@ function pintarExtractoCasa_(f) {
 }
 function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-apprico'); if (ov) ov.style.display = 'none'; }
 </script>
+
+<style>
+#visor-doc{position:fixed;inset:0;background:rgba(20,24,20,.96);z-index:9998;display:none;flex-direction:column}
+#visor-doc.abierto{display:flex}
+#visor-doc .visor-barra{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#22301f;color:#fff}
+#visor-doc .visor-titulo{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#visor-doc .visor-barra a,#visor-doc .visor-barra button{width:auto;flex:none;padding:8px 12px;border-radius:10px;font-size:14px}
+#visor-doc .visor-barra a{background:#fff;color:#22301f;text-decoration:none;font-weight:600}
+#visor-doc .visor-barra button{background:#b3392e;color:#fff;border:none;font-weight:700}
+#visor-doc iframe{flex:1;width:100%;border:none;background:#fff}
+#visor-doc .visor-nota{color:#cfd8cc;font-size:12px;padding:6px 12px}
+</style>
+<div id="visor-doc" role="dialog" aria-modal="true">
+  <div class="visor-barra">
+    <span class="visor-titulo" id="visor-titulo">Documento</span>
+    <a id="visor-abrir" href="#" target="_blank" rel="noopener">Abrir en Drive</a>
+    <button type="button" onclick="cerrarVisor_()">✕ Cerrar</button>
+  </div>
+  <div class="visor-nota">Si el documento no se ve aquí, toca «Abrir en Drive».</div>
+  <iframe id="visor-marco" title="Documento"></iframe>
+</div>
+<script>
+function idDriveDe_(url) {
+  var m = String(url || '').match(/\/file\/d\/([^/]+)/) || String(url || '').match(/[?&]id=([^&]+)/);
+  return m ? m[1] : '';
+}
+function verDocumento_(url, titulo) {
+  var id = idDriveDe_(url);
+  var previa = id ? ('https://drive.google.com/file/d/' + id + '/preview') : url;
+  var v = document.getElementById('visor-doc');
+  document.getElementById('visor-titulo').textContent = titulo || 'Documento';
+  document.getElementById('visor-abrir').href = url;
+  document.getElementById('visor-marco').src = previa;
+  v.className = 'abierto';
+  document.body.style.overflow = 'hidden';
+}
+function cerrarVisor_() {
+  var v = document.getElementById('visor-doc');
+  v.className = '';
+  document.getElementById('visor-marco').src = 'about:blank';
+  document.body.style.overflow = '';
+}
+document.addEventListener('click', function (ev) {
+  var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+  if (!a) return;
+  var href = a.getAttribute('href') || '';
+  if (href.indexOf('drive.google.com') < 0 && href.indexOf('docs.google.com') < 0) return;
+  if (href.indexOf('/drive/folders/') >= 0) return;
+  if (!idDriveDe_(href)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  verDocumento_(href, (a.textContent || 'Documento').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Documento');
+}, true);
+</script>
 </body>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </html>

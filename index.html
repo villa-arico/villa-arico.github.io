@@ -178,6 +178,19 @@
 .hall-btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .hall-btns button { width: auto !important; padding: 4px 10px !important; min-height: 0 !important; font-size: .85em; }
 .hall-btns button.activo { background: #1d7a3a; color: #fff; }
+.hall-btns button.activo.rep { background: #c22f2f; color: #fff; }
+.hall-btns button.activo.ate { background: #e3a008; color: #231a00; }
+.hall-btns button.activo.res { background: #1d7a3a; color: #fff; }
+.hall-estado { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .82em; font-weight: 700; }
+.hall-estado.rep { background: #c22f2f; color: #fff; }
+.hall-estado.ate { background: #e3a008; color: #231a00; }
+.hall-estado.res { background: #1d7a3a; color: #fff; }
+.hall-hist { margin-top: 6px; border-top: 1px dashed rgba(127,127,127,.45); padding-top: 4px; }
+.hall-caja { margin-top: 6px; }
+.badge-rojo { position: absolute; top: -7px; right: -7px; background: #d42a2a; color: #fff; border-radius: 999px; min-width: 23px; height: 23px; line-height: 23px; padding: 0 6px; font-size: .8em; font-weight: 800; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.35); z-index: 3; }
+.botones-privada button { position: relative; }
+.btn-guardar { display: inline-flex !important; align-items: center; gap: 7px; width: auto !important; }
+.btn-guardar img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
 .calva { background: #ffffff; color: #22312a; border-radius: 14px; padding: 12px; }
 .calva-banda { background: #0d6e6e; border-radius: 10px; color: #fff; display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
 .calva-banda img { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); object-fit: cover; flex: 0 0 auto; }
@@ -928,23 +941,71 @@ function registrarHallazgoCaseta() {
     });
   });
 }
+function claseEstadoHall_(e) { return e === 'Reportado' ? 'rep' : (e === 'En atención' ? 'ate' : 'res'); }
 function listaHallazgosHtml_(lista, esAdmin) {
   if (!lista || !lista.length) return '<p class="chiquito">Sin hallazgos registrados.</p>';
   return lista.map(function (h) {
-    var botones = '';
-    if (esAdmin) botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + (h.estado === e ? 'activo' : '') + '" onclick="guardarEstadoHallazgo(' + h.id + ', \'' + e + '\', this)">' + e + '</button>'; }).join('') + '</div>';
-    return '<div class="fila">' + (h.fotoUrl ? '<img src="' + esc(fotoUrl_(h.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"> ' : '') + '<b>' + esc(h.tipo) + '</b> · ' + esc(h.estado) + '<br>' + esc(h.nota || '') + '<br><span class="chiquito">' + esc(h.fecha) + '</span>' + botones + '</div>';
+    var botones = '', caja = '', hist = '';
+    if (esAdmin) {
+      botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + (h.estado === e ? 'activo ' + claseEstadoHall_(e) : '') + '" onclick="abrirCajaHallazgo(' + h.id + ', \'' + e + '\')">' + e + '</button>'; }).join('') + '</div>';
+      caja = '<div class="hall-caja oculto" id="hall-caja-' + h.id + '"><label id="hall-caja-et-' + h.id + '">Comentario</label><textarea id="hall-com-' + h.id + '" rows="2"></textarea><div class="inv-btns"><button type="button" class="btn-guardar" onclick="confirmarEstadoHallazgo(' + h.id + ', this)"><img src="guardar-icono.png" alt="">Guardar cambio</button><button type="button" onclick="cerrarCajaHallazgo(' + h.id + ')">Cancelar</button></div><div id="hall-caja-ok-' + h.id + '" class="bien"></div></div>';
+    }
+    if (h.historial && h.historial.length) {
+      hist = '<div class="hall-hist">' + h.historial.map(function (x) { return '<div class="chiquito">' + esc(formatoFechaAmigable_(x.fecha)) + ' · <b>' + esc(x.estado) + '</b>' + (x.comentario ? ' — ' + esc(x.comentario) : '') + '</div>'; }).join('') + '</div>';
+    }
+    return '<div class="fila">' + (h.fotoUrl ? '<img src="' + esc(fotoUrl_(h.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"> ' : '') + '<b>' + esc(h.tipo) + '</b> · <span class="hall-estado ' + claseEstadoHall_(h.estado) + '">' + esc(h.estado) + '</span><br>' + esc(h.nota || '') + '<br><span class="chiquito">' + esc(h.fecha) + '</span>' + botones + caja + hist + '</div>';
   }).join('');
 }
 function cargarHallazgos_(modo) {
   var el = document.getElementById(modo === 'admin' ? 'hall-lista-admin' : 'hall-lista');
   if (!el) return;
-  google.script.run.withSuccessHandler(function (d) { var listaH = (d && d.hallazgos) || []; if (modo === 'admin') { adminHallazgos_ = listaH; poblarFiltroHallazgosAdmin_(); pintarListaHallazgosAdmin_(); } else { el.innerHTML = listaHallazgosHtml_(listaH, false); } }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
+  google.script.run.withSuccessHandler(function (d) { var listaH = (d && d.hallazgos) || []; if (modo === 'admin') { adminHallazgos_ = listaH; poblarFiltroHallazgosAdmin_(); pintarListaHallazgosAdmin_(); badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); } else { el.innerHTML = listaHallazgosHtml_(listaH, false); } }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
 }
-function guardarEstadoHallazgo(id, estado, btn) {
+var hallPendiente_ = {};
+function abrirCajaHallazgo(id, estado) {
+  if (hallPendiente_[id] === estado) { cerrarCajaHallazgo(id); return; }
+  hallPendiente_[id] = estado;
+  var caja = document.getElementById('hall-caja-' + id);
+  if (!caja) return;
+  caja.classList.remove('oculto');
+  var et = document.getElementById('hall-caja-et-' + id);
+  if (et) et.textContent = estado === 'En atención' ? 'Comentario: ¿qué se está haciendo?' : (estado === 'Resuelto' ? 'Comentario: ¿cómo se resolvió?' : 'Comentario (opcional)');
+  var ta = document.getElementById('hall-com-' + id);
+  if (ta) { ta.value = ''; ta.focus(); }
+}
+function cerrarCajaHallazgo(id) {
+  delete hallPendiente_[id];
+  var caja = document.getElementById('hall-caja-' + id);
+  if (caja) caja.classList.add('oculto');
+}
+function confirmarEstadoHallazgo(id, btn) {
+  var estado = hallPendiente_[id];
+  if (!estado) return;
+  var ta = document.getElementById('hall-com-' + id);
+  var comentario = ta ? ta.value.trim() : '';
+  if (estado !== 'Reportado' && !comentario) { mostrarAviso('hall-caja-ok-' + id, 'Escribe el comentario para guardar el cambio.'); return; }
   conCandado(btn, function (listo) {
-    google.script.run.withSuccessHandler(function () { listo(); cargarHallazgos_('admin'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-admin-ok', 'No se pudo cambiar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).cambiarEstadoHallazgo(sesion.token, id, estado);
+    google.script.run.withSuccessHandler(function () { listo(); cerrarCajaHallazgo(id); cargarHallazgos_('admin'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-caja-ok-' + id, 'No se pudo cambiar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).cambiarEstadoHallazgo(sesion.token, id, estado, comentario);
   });
+}
+var badgeHallazgosIntentos_ = 0;
+function pintarBadgeHallazgos_() {
+  var n = (adminHallazgos_ || []).filter(function (h) { return h.estado === 'Reportado'; }).length;
+  var hecho = false;
+  var botones = document.querySelectorAll('#vista-admin .botones-privada button');
+  for (var i = 0; i < botones.length; i++) {
+    var b = botones[i];
+    var txt = (b.textContent || '').trim();
+    var oc = b.getAttribute('onclick') || '';
+    if (txt !== 'Buzones' && oc.indexOf("'Hallazgos'") < 0) continue;
+    hecho = true;
+    var badge = b.querySelector('.badge-rojo');
+    if (n > 0) {
+      if (!badge) { badge = document.createElement('span'); badge.className = 'badge-rojo'; b.appendChild(badge); }
+      badge.textContent = n;
+    } else if (badge) { badge.remove(); }
+  }
+  if (!hecho && badgeHallazgosIntentos_ < 12) { badgeHallazgosIntentos_++; setTimeout(pintarBadgeHallazgos_, 400); }
 }
 function listaComprasHtmlCaseta_(items) {
   if (!items || !items.length) return '<p class="chiquito">La lista está vacía. Agrega el primer artículo abajo.</p>';
@@ -1147,25 +1208,26 @@ function pintarListaPalapaAdmin_() {
 }
 var adminHallazgos_ = [];
 function poblarFiltroHallazgosAdmin_() {
-  var sel = document.getElementById('hall-filtro-mes');
+  var sel = document.getElementById('hall-filtro-anio');
   if (!sel) return;
   var previa = sel.value || '';
-  var meses = [];
-  adminHallazgos_.forEach(function (h) { var m = mesClave_(h.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
-  meses.sort().reverse();
-  var h = new Date();
-  var actual = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0');
-  var elegido = meses.indexOf(previa) >= 0 ? previa : (meses.indexOf(actual) >= 0 ? actual : (meses[0] || ''));
-  sel.innerHTML = '<option value="">Todos</option>' + meses.map(function (m) { return '<option value="' + m + '"' + (m === elegido ? ' selected' : '') + '>' + esc(nombreMes(m)) + '</option>'; }).join('');
+  var anios = [];
+  adminHallazgos_.forEach(function (h) { var m = mesClave_(h.fecha); if (m && anios.indexOf(m.slice(0, 4)) < 0) anios.push(m.slice(0, 4)); });
+  anios.sort().reverse();
+  var actual = String(new Date().getFullYear());
+  var elegido = anios.indexOf(previa) >= 0 ? previa : (anios.indexOf(actual) >= 0 ? actual : (anios[0] || ''));
+  sel.innerHTML = '<option value="">Todos</option>' + anios.map(function (a) { return '<option value="' + a + '"' + (a === elegido ? ' selected' : '') + '>' + a + '</option>'; }).join('');
 }
 function pintarListaHallazgosAdmin_() {
   var el = document.getElementById('hall-lista-admin');
   if (!el) return;
+  var selAnio = document.getElementById('hall-filtro-anio');
   var selMes = document.getElementById('hall-filtro-mes');
   var selEst = document.getElementById('hall-filtro-estado');
+  var anio = selAnio ? selAnio.value : '';
   var mes = selMes ? selMes.value : '';
   var est = selEst ? selEst.value : '';
-  var lista = adminHallazgos_.filter(function (h) { return (!mes || mesClave_(h.fecha) === mes) && (!est || h.estado === est); });
+  var lista = adminHallazgos_.filter(function (h) { var m = mesClave_(h.fecha) || ''; return (!anio || m.slice(0, 4) === anio) && (!mes || m.slice(5, 7) === mes) && (!est || h.estado === est); });
   el.innerHTML = lista.length ? listaHallazgosHtml_(lista, true) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
 }
 var adminBitacora_ = [];
@@ -1327,7 +1389,7 @@ function registrarNominaFront(btn) {
 }
 function pintarCasetaAdmin_() {
   var c = cuerpoRonda_('vista-admin', 'admin-hallazgos', 'Hallazgos en la villa');
-  if (c) c.innerHTML = '<p class="chiquito">Hallazgos reportados por Caseta. Cambia su estado conforme se atienden.</p><div id="hall-admin-ok" class="bien"></div><label>Mes</label><select id="hall-filtro-mes" onchange="pintarListaHallazgosAdmin_()"></select><label>Estado</label><select id="hall-filtro-estado" onchange="pintarListaHallazgosAdmin_()"><option value="">Todos</option><option>Reportado</option><option>En atención</option><option>Resuelto</option></select><div id="hall-lista-admin"><p class="chiquito">Cargando hallazgos…</p></div>';
+  if (c) c.innerHTML = '<p class="chiquito">Hallazgos reportados por Caseta. Cambia su estado conforme se atienden.</p><div id="hall-admin-ok" class="bien"></div><label>Año</label><select id="hall-filtro-anio" onchange="pintarListaHallazgosAdmin_()"></select><label>Mes</label><select id="hall-filtro-mes" onchange="pintarListaHallazgosAdmin_()"><option value="">Todos</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select><label>Estado</label><select id="hall-filtro-estado" onchange="pintarListaHallazgosAdmin_()"><option value="">Todos</option><option>Reportado</option><option>En atención</option><option>Resuelto</option></select><div id="hall-lista-admin"><p class="chiquito">Cargando hallazgos…</p></div>';
   var ci = cuerpoRonda_('vista-admin', 'admin-inventario-caseta', 'Lista de compras');
   if (ci) ci.innerHTML = '<div id="inv-lista-admin"><p class="chiquito">Cargando listas…</p></div>';
   var cc = cuerpoRonda_('vista-admin', 'admin-comentarios-caseta', 'Comentarios de caseta');
@@ -1449,7 +1511,7 @@ function pintarAdminEstados_(d) {
   if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
   var html = '<div id="admin-estados-ok" class="bien"></div><p class="chiquito">Mes: ' + esc(nombreMes(d.mes || '')) + '</p>';
   html += '<table><tr><th>Casa</th><th>Mes</th><th>Cuota</th><th>Estado</th><th>Fecha de pago</th><th>Recargo sugerido</th><th>Editar</th></tr>' + (d.estados || []).map(function (e) {
-    return '<tr><td><b>' + esc(e.casa) + '</b></td><td>' + esc(e.mes) + '</td><td>' + dinero(e.cuota) + '</td><td>' + esc(e.estado) + (e.tardio ? ' 🚩 Pago tardío' : '') + '</td><td>' + formatoFechaAmigable_(e.fechaPago || '—') + '</td><td>' + (e.tardio ? dinero(e.recargo) : '—') + '</td><td><input id="fp-' + esc(e.casa) + '-' + esc(e.mes) + '" type="date" value="' + esc(e.fechaPago) + '" style="width:130px"> <select id="es-' + esc(e.casa) + '-' + esc(e.mes) + '"><option' + (e.estado === 'Pendiente' ? ' selected' : '') + '>Pendiente</option><option' + (e.estado === 'Pagado' ? ' selected' : '') + '>Pagado</option><option' + (e.estado === 'Facturado' ? ' selected' : '') + '>Facturado</option></select> <button data-casa="' + esc(e.casa) + '" data-mes="' + esc(e.mes) + '" onclick="guardarEstado(this)">Guardar</button></td></tr>';
+    return '<tr><td><b>' + esc(e.casa) + '</b></td><td>' + esc(e.mes) + '</td><td>' + dinero(e.cuota) + '</td><td>' + esc(e.estado) + (e.tardio ? ' 🚩 Pago tardío' : '') + '</td><td>' + formatoFechaAmigable_(e.fechaPago || '—') + '</td><td>' + (e.tardio ? dinero(e.recargo) : '—') + '</td><td><input id="fp-' + esc(e.casa) + '-' + esc(e.mes) + '" type="date" value="' + esc(e.fechaPago) + '" style="width:130px"> <select id="es-' + esc(e.casa) + '-' + esc(e.mes) + '"><option' + (e.estado === 'Pendiente' ? ' selected' : '') + '>Pendiente</option><option' + (e.estado === 'Pagado' ? ' selected' : '') + '>Pagado</option><option' + (e.estado === 'Facturado' ? ' selected' : '') + '>Facturado</option></select> <button data-casa="' + esc(e.casa) + '" data-mes="' + esc(e.mes) + '" class="btn-guardar" onclick="guardarEstado(this)"><img src="guardar-icono.png" alt="">Guardar</button></td></tr>';
   }).join('') + '</table>';
   c.innerHTML = html;
 }
@@ -1587,7 +1649,7 @@ function pintarProyectosAdmin(proyectos) {
   if (p.estado === 'cotizaciones') {
     html += '<br><h3>Cotizaciones</h3>';
     ['A', 'B', 'C'].forEach(function (letra) {
-      html += '<label>Proveedor ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-proveedor" type="text"><label>Descripción ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-descripcion" type="text"><label>Precio ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-precio" type="number"><label>Tiempos ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-tiempos" type="text"><button onclick="guardarCotizacion(' + p.id + ', \'' + letra + '\')">Guardar cotización ' + letra + '</button>';
+      html += '<label>Proveedor ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-proveedor" type="text"><label>Descripción ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-descripcion" type="text"><label>Precio ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-precio" type="number"><label>Tiempos ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-tiempos" type="text"><button class="btn-guardar" onclick="guardarCotizacion(' + p.id + ', \'' + letra + '\')"><img src="guardar-icono.png" alt="">Guardar cotización ' + letra + '</button>';
     });
     html += '<br><button onclick="abrirVotacionProveedor(' + p.id + ')">Abrir votación de proveedores</button>';
   }
@@ -2855,7 +2917,7 @@ function confirmarPalapa(fila, accion, btn) {
     }).confirmarPalapa(sesion.token, Number(fila), accion);
   });
 }
-function cargarAdmin() { mostrarCarga_(); var pendientesAdmin_ = 4; function listoAdmin_() { if (--pendientesAdmin_ === 0) cargarAdminDatos_(); } google.script.run.withSuccessHandler(function (r) { pagosDelMes_ = (r && r.pagos) || {}; listoAdmin_(); }).withFailureHandler(function () { pagosDelMes_ = {}; listoAdmin_(); }).pagosMes(sesion.token, mesAdmin); google.script.run.withSuccessHandler(function (sv) { serviciosCache_ = sv || null; listoAdmin_(); }).withFailureHandler(function () { serviciosCache_ = null; listoAdmin_(); }).datosServicios(sesion.token); google.script.run.withSuccessHandler(function (tk) { ticketsCacheAdmin_ = (tk && tk.tickets) || []; listoAdmin_(); }).withFailureHandler(function () { ticketsCacheAdmin_ = []; listoAdmin_(); }).datosTickets(sesion.token, ''); google.script.run.withSuccessHandler(function (nm) { nominaCacheAdmin_ = nm || null; listoAdmin_(); }).withFailureHandler(function () { nominaCacheAdmin_ = null; listoAdmin_(); }).datosNomina(sesion.token); }
+function cargarAdmin() { mostrarCarga_(); var pendientesAdmin_ = 5; function listoAdmin_() { if (--pendientesAdmin_ === 0) cargarAdminDatos_(); } google.script.run.withSuccessHandler(function (r) { pagosDelMes_ = (r && r.pagos) || {}; listoAdmin_(); }).withFailureHandler(function () { pagosDelMes_ = {}; listoAdmin_(); }).pagosMes(sesion.token, mesAdmin); google.script.run.withSuccessHandler(function (sv) { serviciosCache_ = sv || null; listoAdmin_(); }).withFailureHandler(function () { serviciosCache_ = null; listoAdmin_(); }).datosServicios(sesion.token); google.script.run.withSuccessHandler(function (tk) { ticketsCacheAdmin_ = (tk && tk.tickets) || []; listoAdmin_(); }).withFailureHandler(function () { ticketsCacheAdmin_ = []; listoAdmin_(); }).datosTickets(sesion.token, ''); google.script.run.withSuccessHandler(function (nm) { nominaCacheAdmin_ = nm || null; listoAdmin_(); }).withFailureHandler(function () { nominaCacheAdmin_ = null; listoAdmin_(); }).datosNomina(sesion.token); google.script.run.withSuccessHandler(function (dh) { adminHallazgos_ = (dh && dh.hallazgos) || []; badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); listoAdmin_(); }).withFailureHandler(function () { adminHallazgos_ = []; listoAdmin_(); }).datosHallazgos(sesion.token); }
 function cargarAdminDatos_() { mostrarCarga_();
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           google.script.run.withSuccessHandler(function (d) { desbloquearBoton_(); ocultarCarga_();
  if (!mesAdmin && d.mes) { mesAdmin = d.mes; google.script.run.withSuccessHandler(function (r) { pagosDelMes_ = (r && r.pagos) || {}; ajustarResumenMensual_(); pintarBalance_(d); }).withFailureHandler(function () {}).pagosMes(sesion.token, mesAdmin); }
@@ -3417,7 +3479,7 @@ var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
           var filasHtml = r.casas.map(function (c) { return '<tr><td><b>' + esc(c.casa) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + (c.firmada ? '🟢 Firmada · ' + esc(c.fechaFirma) + (c.url ? ' · <a href="' + esc(c.url) + '" target="_blank" rel="noopener">Ver documento</a>' : '') : '⚪ Pendiente') + '</td></tr>'; }).join('');
           el.innerHTML = '<p class="chiquito">Autorización de cada casa para que José Manuel mueva los adornos de su jardín cuando necesite podar. Sin responsiva firmada, no puede podar ese jardín: los adornos los retira la propia casa. Firmadas ' + firmadas + ' de ' + r.casas.length + ' en ' + esc(r.anio) + '.</p>'
             + '<p><label>Año <select id="responsiva-anio" onchange="responsivasAnio_ = this.value; pintarResponsivas_()"><option value="2026"' + (r.anio === '2026' ? ' selected' : '') + '>2026</option><option value="2027"' + (r.anio === '2027' ? ' selected' : '') + '>2027</option></select></label></p>'
-            + '<div class="fila"><b>Registrar una responsiva firmada</b><br><label>Casa <select id="responsiva-casa">' + opciones + '</select></label> <label>Fecha de firma <input type="date" id="responsiva-fecha"></label><br><label>Documento (foto o PDF) <input type="file" id="responsiva-archivo" accept="image/*,.pdf" style="width:auto"></label><br><button type="button" onclick="subirResponsivaFront_(this)">Guardar responsiva</button> <span id="responsiva-ok" class="chiquito"></span></div>'
+            + '<div class="fila"><b>Registrar una responsiva firmada</b><br><label>Casa <select id="responsiva-casa">' + opciones + '</select></label> <label>Fecha de firma <input type="date" id="responsiva-fecha"></label><br><label>Documento (foto o PDF) <input type="file" id="responsiva-archivo" accept="image/*,.pdf" style="width:auto"></label><br><button type="button" class="btn-guardar" onclick="subirResponsivaFront_(this)"><img src="guardar-icono.png" alt="">Guardar responsiva</button> <span id="responsiva-ok" class="chiquito"></span></div>'
             + '<table><tr><th>Casa</th><th>Habitantes</th><th>Estado ' + esc(r.anio) + '</th></tr>' + filasHtml + '</table>';
         }).withFailureHandler(function (e) { el.innerHTML = '<p class="chiquito">No se pudieron cargar las responsivas: ' + esc(e && e.message ? e.message : '') + '</p>'; }).datosResponsivas(sesion.token, responsivasAnio_);
       }
@@ -3674,7 +3736,7 @@ function pintarBaseCuota_() {
       + campo_('base-riego', 'Riego, por casa', b.riego)
       + campo_('base-contingencia', 'Fondo de contingencia, por casa', b.contingencia)
       + campo_('base-ac', 'Asociación de Colonos, por casa', b.ac)
-      + '<div style="height:10px"></div><button type="button" onclick="guardarBaseCuota_()">Guardar con esta vigencia</button><div id="base-ok" class="bien"></div>'
+      + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="guardarBaseCuota_()"><img src="guardar-icono.png" alt="">Guardar con esta vigencia</button><div id="base-ok" class="bien"></div>'
       + (hist_ ? '<h3 style="color:#fff">Antecedente de la base</h3>' + hist_ : '');
   }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la base.</p>'; }).baseCuota(sesion.token, '');
 }

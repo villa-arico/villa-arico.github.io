@@ -947,15 +947,16 @@ function claseEstadoHall_(e) { return e === 'Reportado' ? 'rep' : (e === 'En ate
 function listaHallazgosHtml_(lista, esAdmin) {
   if (!lista || !lista.length) return '<p class="chiquito">Sin hallazgos registrados.</p>';
   return lista.map(function (h) {
-    var botones = '', caja = '', hist = '';
+    var botones = '', caja = '', hist = '', borrar = '';
     if (esAdmin) {
       botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + claseEstadoHall_(e) + (h.estado === e ? ' activo' : '') + '" onclick="abrirCajaHallazgo(' + h.id + ', \'' + e + '\')">' + e + '</button>'; }).join('') + '</div>';
+      borrar = '<div class="inv-btns"><button type="button" style="color:#b3261e;border-color:#b3261e" onclick="borrarHallazgoAdmin_(' + h.id + ')">Borrar hallazgo</button></div>';
       caja = '<div class="hall-caja oculto" id="hall-caja-' + h.id + '"><label id="hall-caja-et-' + h.id + '">Comentario</label><textarea id="hall-com-' + h.id + '" rows="2"></textarea><div class="inv-btns"><button type="button" class="btn-guardar" onclick="confirmarEstadoHallazgo(' + h.id + ', this)"><img src="guardar-icono.png" alt="">Guardar cambio</button><button type="button" onclick="cerrarCajaHallazgo(' + h.id + ')">Cancelar</button></div><div id="hall-caja-ok-' + h.id + '" class="bien"></div></div>';
     }
     if (h.historial && h.historial.length) {
       hist = '<div class="hall-hist">' + h.historial.map(function (x) { return '<div class="chiquito">' + esc(formatoFechaAmigable_(x.fecha)) + ' · <b>' + esc(x.estado) + '</b>' + (x.comentario ? ' — ' + esc(x.comentario) : '') + '</div>'; }).join('') + '</div>';
     }
-    return '<div class="fila">' + (h.fotoUrl ? '<img src="' + esc(fotoUrl_(h.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"> ' : '') + '<b>' + esc(h.tipo) + '</b> · <span class="hall-estado ' + claseEstadoHall_(h.estado) + '">' + esc(h.estado) + '</span><br>' + esc(h.nota || '') + '<br><span class="chiquito">' + esc(h.fecha) + '</span>' + botones + caja + hist + '</div>';
+    return '<div class="fila">' + (h.fotoUrl ? '<img src="' + esc(fotoUrl_(h.fotoUrl)) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:12px"> ' : '') + '<b>' + esc(h.tipo) + '</b> · <span class="hall-estado ' + claseEstadoHall_(h.estado) + '">' + esc(h.estado) + '</span><br>' + esc(h.nota || '') + '<br><span class="chiquito">' + esc(h.fecha) + '</span>' + botones + caja + borrar + hist + '</div>';
   }).join('');
 }
 function cargarHallazgos_(modo) {
@@ -988,6 +989,10 @@ function cerrarCajaHallazgo(id) {
   delete hallPendiente_[id];
   var caja = document.getElementById('hall-caja-' + id);
   if (caja) caja.classList.add('oculto');
+}
+function borrarHallazgoAdmin_(id) {
+  if (!confirm('¿Borrar este hallazgo? Se elimina con todo su historial y no se puede deshacer.')) return;
+  google.script.run.withSuccessHandler(function () { cargarHallazgos_('admin'); }).withFailureHandler(function (e) { alert(e && e.message ? e.message : 'No se pudo borrar el hallazgo.'); }).borrarHallazgo(sesion.token, id);
 }
 function confirmarEstadoHallazgo(id, btn) {
   var estado = hallPendiente_[id];

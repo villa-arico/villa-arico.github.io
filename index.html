@@ -928,7 +928,7 @@ function cuerpoRonda_(vistaId, tarjetaId, titulo) {
 var TIPOS_HALLAZGO_FRONT_ = ['Daño perimetral', 'Portón vehicular', 'Portón peatonal', 'Biométrico', 'Puerta perimetral trasera', 'Luminaria fundida', 'Daño en juegos infantiles', 'Fauna nociva', 'Condiciones de caseta', 'Otro'];
 function pintarCasetaModulos_() {
   var c = cuerpoRonda_('vista-caseta', 'caseta-hallazgos', 'Hallazgos en la villa');
-  if (c) c.innerHTML = '<p class="chiquito">Reporta daños o situaciones de la villa. La administración les da seguimiento.</p><label>Tipo</label><select id="hall-tipo">' + TIPOS_HALLAZGO_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select><label>Nota</label><textarea id="hall-nota" rows="3" placeholder="Qué pasa y dónde…"></textarea><label>Foto (opcional)</label><input id="hall-foto" type="file" accept="image/*"><div style="height:10px"></div><button type="button" class="btn-guardar" onclick="registrarHallazgoCaseta()"><img src="guardar-icono.png" alt="">Registrar hallazgo</button><div id="hall-ok" class="bien"></div><div style="height:12px"></div><div id="hall-lista"><p class="chiquito">Cargando hallazgos…</p></div>';
+  if (c) c.innerHTML = '<p class="chiquito">Reporta daños o situaciones de la villa. La administración les da seguimiento.</p><label>Tipo</label><select id="hall-tipo">' + TIPOS_HALLAZGO_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select><label>Nota</label><textarea id="hall-nota" rows="3" placeholder="Qué pasa y dónde…"></textarea><label>Foto (opcional)</label><input id="hall-foto" type="file" accept="image/*"><div style="height:10px"></div><button type="button" class="btn-guardar" onclick="registrarHallazgoCaseta()"><img src="guardar-icono.png" alt="">Registrar hallazgo</button><div id="hall-ok" class="bien"></div><div style="height:12px"></div><label>Año</label><select id="hall-filtro-anio-c" onchange="pintarListaHallazgosCaseta_()"></select><label>Mes</label><select id="hall-filtro-mes-c" onchange="pintarListaHallazgosCaseta_()"><option value="">Todos</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select><label>Estado</label><select id="hall-filtro-estado-c" onchange="pintarListaHallazgosCaseta_()"><option value="">Todos</option><option>Reportado</option><option>En atención</option><option>Resuelto</option></select><div id="hall-lista"><p class="chiquito">Cargando hallazgos…</p></div>';
   var ci = cuerpoRonda_('vista-caseta', 'caseta-inventario', 'Lista de compras');
   if (ci) ci.innerHTML = '<p class="chiquito">Anota lo que haga falta comprar para la caseta. Cuando la lista esté lista, envíasela a Anabel.</p><div id="lista-compras-caseta"><p class="chiquito">Cargando lista…</p></div><label>Artículo</label><input id="lc-articulo" type="text" placeholder="Ej. Cloro"><label>Cantidad o nota (opcional)</label><input id="lc-nota" type="text" placeholder="Ej. 2 garrafas"><div style="height:10px"></div><button type="button" onclick="agregarItemListaFront()">Agregar a la lista</button><div id="lc-ok" class="bien"></div><div style="height:12px"></div><button type="button" onclick="enviarListaComprasFront()">📤 Enviar la lista a Anabel</button>';
   var cc = cuerpoRonda_('vista-caseta', 'caseta-comentarios', 'Mensajes');
@@ -961,7 +961,7 @@ function listaHallazgosHtml_(lista, esAdmin) {
 function cargarHallazgos_(modo) {
   var el = document.getElementById(modo === 'admin' ? 'hall-lista-admin' : 'hall-lista');
   if (!el) return;
-  google.script.run.withSuccessHandler(function (d) { var listaH = (d && d.hallazgos) || []; if (modo === 'admin') { adminHallazgos_ = listaH; poblarFiltroHallazgosAdmin_(); pintarListaHallazgosAdmin_(); badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); } else { el.innerHTML = listaHallazgosHtml_(listaH, false); } }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
+  google.script.run.withSuccessHandler(function (d) { var listaH = (d && d.hallazgos) || []; if (modo === 'admin') { adminHallazgos_ = listaH; poblarFiltroHallazgosAdmin_(); pintarListaHallazgosAdmin_(); badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); } else { casetaHallazgos_ = listaH; poblarFiltroHallazgosCaseta_(); pintarListaHallazgosCaseta_(); } }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
 }
 var hallPendiente_ = {};
 var hallBorradores_ = {};
@@ -1240,6 +1240,30 @@ function pintarListaHallazgosAdmin_() {
   var est = selEst ? selEst.value : '';
   var lista = adminHallazgos_.filter(function (h) { var m = mesClave_(h.fecha) || ''; return (!anio || m.slice(0, 4) === anio) && (!mes || m.slice(5, 7) === mes) && (!est || h.estado === est); });
   el.innerHTML = lista.length ? listaHallazgosHtml_(lista, true) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
+}
+var casetaHallazgos_ = [];
+function poblarFiltroHallazgosCaseta_() {
+  var sel = document.getElementById('hall-filtro-anio-c');
+  if (!sel) return;
+  var previa = sel.value || '';
+  var anios = [];
+  casetaHallazgos_.forEach(function (h) { var m = mesClave_(h.fecha); if (m && anios.indexOf(m.slice(0, 4)) < 0) anios.push(m.slice(0, 4)); });
+  anios.sort().reverse();
+  var actual = String(new Date().getFullYear());
+  var elegido = anios.indexOf(previa) >= 0 ? previa : (anios.indexOf(actual) >= 0 ? actual : (anios[0] || ''));
+  sel.innerHTML = '<option value="">Todos</option>' + anios.map(function (a) { return '<option value="' + a + '"' + (a === elegido ? ' selected' : '') + '>' + a + '</option>'; }).join('');
+}
+function pintarListaHallazgosCaseta_() {
+  var el = document.getElementById('hall-lista');
+  if (!el) return;
+  var selAnio = document.getElementById('hall-filtro-anio-c');
+  var selMes = document.getElementById('hall-filtro-mes-c');
+  var selEst = document.getElementById('hall-filtro-estado-c');
+  var anio = selAnio ? selAnio.value : '';
+  var mes = selMes ? selMes.value : '';
+  var est = selEst ? selEst.value : '';
+  var lista = casetaHallazgos_.filter(function (h) { var m = mesClave_(h.fecha) || ''; return (!anio || m.slice(0, 4) === anio) && (!mes || m.slice(5, 7) === mes) && (!est || h.estado === est); });
+  el.innerHTML = lista.length ? listaHallazgosHtml_(lista, false) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
 }
 var adminBitacora_ = [];
 function poblarFiltroBitacoraAdmin_() {

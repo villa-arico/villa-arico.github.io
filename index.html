@@ -964,8 +964,16 @@ function cargarHallazgos_(modo) {
   google.script.run.withSuccessHandler(function (d) { var listaH = (d && d.hallazgos) || []; if (modo === 'admin') { adminHallazgos_ = listaH; poblarFiltroHallazgosAdmin_(); pintarListaHallazgosAdmin_(); badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); } else { el.innerHTML = listaHallazgosHtml_(listaH, false); } }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los hallazgos.</p>'; }).datosHallazgos(sesion.token);
 }
 var hallPendiente_ = {};
+var hallBorradores_ = {};
+function guardarBorradorHall_(id) {
+  var est = hallPendiente_[id];
+  if (!est) return;
+  var ta = document.getElementById('hall-com-' + id);
+  if (ta) hallBorradores_[id + '|' + est] = ta.value;
+}
 function abrirCajaHallazgo(id, estado) {
   if (hallPendiente_[id] === estado) { cerrarCajaHallazgo(id); return; }
+  guardarBorradorHall_(id);
   hallPendiente_[id] = estado;
   var caja = document.getElementById('hall-caja-' + id);
   if (!caja) return;
@@ -973,9 +981,10 @@ function abrirCajaHallazgo(id, estado) {
   var et = document.getElementById('hall-caja-et-' + id);
   if (et) et.textContent = estado === 'En atención' ? 'Comentario: ¿qué se está haciendo?' : (estado === 'Resuelto' ? 'Comentario: ¿cómo se resolvió?' : 'Comentario (opcional)');
   var ta = document.getElementById('hall-com-' + id);
-  if (ta) { ta.value = ''; ta.focus(); }
+  if (ta) { ta.value = hallBorradores_[id + '|' + estado] || ''; ta.focus(); }
 }
 function cerrarCajaHallazgo(id) {
+  guardarBorradorHall_(id);
   delete hallPendiente_[id];
   var caja = document.getElementById('hall-caja-' + id);
   if (caja) caja.classList.add('oculto');
@@ -987,7 +996,7 @@ function confirmarEstadoHallazgo(id, btn) {
   var comentario = ta ? ta.value.trim() : '';
   if (estado !== 'Reportado' && !comentario) { mostrarAviso('hall-caja-ok-' + id, 'Escribe el comentario para guardar el cambio.'); return; }
   conCandado(btn, function (listo) {
-    google.script.run.withSuccessHandler(function () { listo(); cerrarCajaHallazgo(id); cargarHallazgos_('admin'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-caja-ok-' + id, 'No se pudo cambiar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).cambiarEstadoHallazgo(sesion.token, id, estado, comentario);
+    google.script.run.withSuccessHandler(function () { listo(); delete hallBorradores_[id + '|' + estado]; var tax = document.getElementById('hall-com-' + id); if (tax) tax.value = ''; cerrarCajaHallazgo(id); cargarHallazgos_('admin'); }).withFailureHandler(function (e) { listo(); mostrarAviso('hall-caja-ok-' + id, 'No se pudo cambiar: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).cambiarEstadoHallazgo(sesion.token, id, estado, comentario);
   });
 }
 var badgeHallazgosIntentos_ = 0;

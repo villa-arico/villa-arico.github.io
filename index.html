@@ -909,7 +909,7 @@ function pintarRondaCaseta(d) {
   var t = tarjetaRonda_('vista-caseta', 'caseta-mascotas', 'Mascotas de la privada');
   if (t) { var c1 = t.querySelector('.ronda-cuerpo'); if (!c1) { c1 = document.createElement('div'); c1.className = 'ronda-cuerpo'; t.appendChild(c1); } c1.innerHTML = listaMascotas_((d.mascotas || []), false); }
   var t2 = tarjetaRonda_('vista-caseta', 'caseta-objetos', 'Objetos perdidos');
-  if (t2) { var c2 = t2.querySelector('.ronda-cuerpo'); if (!c2) { c2 = document.createElement('div'); c2.className = 'ronda-cuerpo'; t2.appendChild(c2); } c2.innerHTML = listaObjetosAdmin_((d.objetos || []), true) + '<p class="chiquito">Reportar un hallazgo desde Caseta:</p><label>Descripción</label><input id="obj-cas-descripcion" type="text"><label>Lugar</label><input id="obj-cas-lugar" type="text"><label>Disposición</label><select id="obj-cas-disposicion"><option>Lo dejé donde estaba</option><option>Lo llevé a la caseta</option><option>Lo tengo en mi casa</option></select><label>Foto (opcional)</label><input id="obj-cas-foto" type="file" accept="image/*"><div style="height:10px"></div><button onclick="reportarObjetoCaseta()">Reportar hallazgo</button><div id="obj-cas-ok" class="bien"></div>'; }
+  if (t2) { var c2 = t2.querySelector('.ronda-cuerpo'); if (!c2) { c2 = document.createElement('div'); c2.className = 'ronda-cuerpo'; t2.appendChild(c2); } c2.innerHTML = listaObjetosAdmin_((d.objetos || []), true) + '<p class="chiquito">Reportar un hallazgo desde Caseta:</p><label>Descripción</label><input id="obj-cas-descripcion" type="text"><label>Lugar</label><input id="obj-cas-lugar" type="text"><label>Disposición</label><select id="obj-cas-disposicion"><option>Lo dejé donde estaba</option><option>Lo llevé a la caseta</option><option>Lo tengo en mi casa</option></select><label>Foto (opcional)</label><input id="obj-cas-foto" type="file" accept="image/*"><div style="height:10px"></div><button class="btn-guardar" onclick="reportarObjetoCaseta()"><img src="guardar-icono.png" alt="">Reportar hallazgo</button><div id="obj-cas-ok" class="bien"></div>'; }
 }
 function reportarObjetoCaseta() {
   conCandado(botonClic_(), function (listo) {
@@ -930,9 +930,9 @@ function pintarCasetaModulos_() {
   var c = cuerpoRonda_('vista-caseta', 'caseta-hallazgos', 'Hallazgos en la villa');
   if (c) c.innerHTML = '<p class="chiquito">Reporta daños o situaciones de la villa. La administración les da seguimiento.</p><label>Tipo</label><select id="hall-tipo">' + TIPOS_HALLAZGO_FRONT_.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select><label>Nota</label><textarea id="hall-nota" rows="3" placeholder="Qué pasa y dónde…"></textarea><label>Foto (opcional)</label><input id="hall-foto" type="file" accept="image/*"><div style="height:10px"></div><button type="button" class="btn-guardar" onclick="registrarHallazgoCaseta()"><img src="guardar-icono.png" alt="">Registrar hallazgo</button><div id="hall-ok" class="bien"></div><div style="height:12px"></div><label>Año</label><select id="hall-filtro-anio-c" onchange="pintarListaHallazgosCaseta_()"></select><label>Mes</label><select id="hall-filtro-mes-c" onchange="pintarListaHallazgosCaseta_()"><option value="">Todos</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select><label>Estado</label><select id="hall-filtro-estado-c" onchange="pintarListaHallazgosCaseta_()"><option value="">Todos</option><option>Reportado</option><option>En atención</option><option>Resuelto</option></select><div id="hall-lista"><p class="chiquito">Cargando hallazgos…</p></div>';
   var ci = cuerpoRonda_('vista-caseta', 'caseta-inventario', 'Lista de compras');
-  if (ci) ci.innerHTML = '<p class="chiquito">Anota lo que haga falta comprar para la caseta. Cuando la lista esté lista, envíasela a Anabel.</p><div id="lista-compras-caseta"><p class="chiquito">Cargando lista…</p></div><label>Artículo</label><input id="lc-articulo" type="text" placeholder="Ej. Cloro"><label>Cantidad o nota (opcional)</label><input id="lc-nota" type="text" placeholder="Ej. 2 garrafas"><div style="height:10px"></div><button type="button" onclick="agregarItemListaFront()">Agregar a la lista</button><div id="lc-ok" class="bien"></div><div style="height:12px"></div><button type="button" onclick="enviarListaComprasFront()">📤 Enviar la lista a Anabel</button>';
+  if (ci) ci.innerHTML = '<p class="chiquito">Anota lo que haga falta comprar para la caseta. Cuando la lista esté lista, envíasela a Anabel.</p><div id="lista-compras-caseta"><p class="chiquito">Cargando lista…</p></div><label>Artículo</label><input id="lc-articulo" type="text" placeholder="Ej. Cloro"><label>Cantidad o nota (opcional)</label><input id="lc-nota" type="text" placeholder="Ej. 2 garrafas"><div style="height:10px"></div><button type="button" class="btn-guardar" onclick="agregarItemListaFront()"><img src="guardar-icono.png" alt="">Agregar a la lista</button><div id="lc-ok" class="bien"></div><div style="height:12px"></div><button type="button" class="btn-guardar" onclick="enviarListaComprasFront()"><img src="guardar-icono.png" alt="">Enviar la lista a Anabel</button>';
   var cc = cuerpoRonda_('vista-caseta', 'caseta-comentarios', 'Mensajes');
-  if (cc) cc.innerHTML = '<p class="chiquito">Escríbele a la administración o a una casa de la privada.</p><label>¿Para quién?</label><select id="men-destino"><option value="admin">Administración</option>' + casasCaseta_.map(function (c) { return '<option value="' + esc(c.casa) + '">' + esc(c.casa) + ' — ' + esc(c.nombre) + '</option>'; }).join('') + '</select><label>Mensaje</label><textarea id="men-texto" rows="4" placeholder="Escribe tu mensaje…"></textarea><div style="height:10px"></div><button type="button" onclick="enviarMensajeUnificadoFront()">Enviar mensaje</button><div id="men-ok" class="bien"></div>';
+  if (cc) cc.innerHTML = '<p class="chiquito">Escríbele a la administración o a una casa de la privada.</p><label>¿Para quién?</label><select id="men-destino"><option value="admin">Administración</option>' + casasCaseta_.map(function (c) { return '<option value="' + esc(c.casa) + '">' + esc(c.casa) + ' — ' + esc(c.nombre) + '</option>'; }).join('') + '</select><label>Mensaje</label><textarea id="men-texto" rows="4" placeholder="Escribe tu mensaje…"></textarea><div style="height:10px"></div><button type="button" class="btn-guardar" onclick="enviarMensajeUnificadoFront()"><img src="guardar-icono.png" alt="">Enviar mensaje</button><div id="men-ok" class="bien"></div>';
   cargarHallazgos_('caseta');
   cargarListaCompras_('caseta');
 }
@@ -1026,7 +1026,7 @@ function pintarBadgeHallazgos_() {
 function listaComprasHtmlCaseta_(items) {
   if (!items || !items.length) return '<p class="chiquito">La lista está vacía. Agrega el primer artículo abajo.</p>';
   return items.map(function (i) {
-    return '<div class="fila"><b>' + esc(i.articulo) + '</b>' + (i.nota ? '<br><span class="chiquito">' + esc(i.nota) + '</span>' : '') + ' <button type="button" onclick="quitarItemListaFront(' + i.id + ', this)">Quitar</button></div>';
+    return '<div class="fila"><b>' + esc(i.articulo) + '</b>' + (i.nota ? '<br><span class="chiquito">' + esc(i.nota) + '</span>' : '') + ' <button type="button" class="btn-guardar" onclick="quitarItemListaFront(' + i.id + ', this)">Quitar</button></div>';
   }).join('');
 }
 function cargarListaCompras_(modo) {
@@ -1247,6 +1247,7 @@ function pintarListaHallazgosAdmin_() {
   el.innerHTML = lista.length ? listaHallazgosHtml_(lista, true) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
 }
 var casetaHallazgos_ = [];
+var casetaBitacora_ = [];
 function poblarFiltroHallazgosCaseta_() {
   var sel = document.getElementById('hall-filtro-anio-c');
   if (!sel) return;
@@ -1269,6 +1270,30 @@ function pintarListaHallazgosCaseta_() {
   var est = selEst ? selEst.value : '';
   var lista = casetaHallazgos_.filter(function (h) { var m = mesClave_(h.fecha) || ''; return (!anio || m.slice(0, 4) === anio) && (!mes || m.slice(5, 7) === mes) && (!est || h.estado === est); });
   el.innerHTML = lista.length ? listaHallazgosHtml_(lista, false) : '<p class="chiquito">Sin hallazgos para ese filtro.</p>';
+}
+function poblarFiltroBitacoraCaseta_() {
+  var sel = document.getElementById('bit-filtro-anio-c');
+  if (!sel) return;
+  var previa = sel.value || '';
+  var anios = [];
+  casetaBitacora_.forEach(function (p) { var m = mesClave_(p.fecha); if (m && anios.indexOf(m.slice(0, 4)) < 0) anios.push(m.slice(0, 4)); });
+  anios.sort().reverse();
+  var actual = String(new Date().getFullYear());
+  var elegido = anios.indexOf(previa) >= 0 ? previa : (anios.indexOf(actual) >= 0 ? actual : (anios[0] || ''));
+  sel.innerHTML = '<option value="">Todos</option>' + anios.map(function (a) { return '<option value="' + a + '"' + (a === elegido ? ' selected' : '') + '>' + a + '</option>'; }).join('');
+}
+function pintarListaBitacoraCaseta_() {
+  var el = document.getElementById('bit-lista');
+  if (!el) return;
+  if (!casetaBitacora_.length) { el.innerHTML = '<p class="chiquito">Sin paquetes ni mensajes.</p>'; return; }
+  var selAnio = document.getElementById('bit-filtro-anio-c');
+  var selMes = document.getElementById('bit-filtro-mes-c');
+  var anio = selAnio ? selAnio.value : '';
+  var mes = selMes ? selMes.value : '';
+  var lista = casetaBitacora_.filter(function (p) { var m = mesClave_(p.fecha) || ''; return (!anio || m.slice(0, 4) === anio) && (!mes || m.slice(5, 7) === mes); });
+  el.innerHTML = lista.length ? lista.slice().reverse().map(function (p) {
+    return '<div class="fila"><b>Casa ' + esc(p.casa) + '</b> <span class="etiqueta">' + esc(p.estado) + '</span><br>' + esc(p.detalle) + '<br><span class="chiquito">' + formatoFechaAmigable_(p.fecha) + '</span>' + (p.estado === 'Mensaje de Caseta' ? '' : (p.recibidoCasa ? '<br><span class="chiquito">Recibido por la casa ✓ ' + formatoFechaAmigable_(p.fechaRecibido) + '</span>' : '<br><span class="chiquito">Sin confirmar</span>')) + '</div>';
+  }).join('') : '<p class="chiquito">Sin registros para ese filtro.</p>';
 }
 var adminBitacora_ = [];
 function poblarFiltroBitacoraAdmin_() {
@@ -1457,13 +1482,10 @@ function cargarCaseta() {
     document.getElementById('vista-caseta').classList.remove('oculto');
   var bit = document.getElementById('caseta-bitacora');
     if (bit) {
-      var lista = d.bitacora || [];
-      if (!lista.length) { bit.innerHTML = '<p class="chiquito">Sin paquetes ni mensajes.</p>'; }
-      else {
-        bit.innerHTML = lista.slice().reverse().map(function (p) {
-          return '<div class="fila"><b>Casa ' + esc(p.casa) + '</b> <span class="etiqueta">' + esc(p.estado) + '</span><br>' + esc(p.detalle) + '<br><span class="chiquito">' + formatoFechaAmigable_(p.fecha) + '</span>' + (p.estado === 'Mensaje de Caseta' ? '' : (p.recibidoCasa ? '<br><span class="chiquito">Recibido por la casa ✓ ' + formatoFechaAmigable_(p.fechaRecibido) + '</span>' : '<br><span class="chiquito">Sin confirmar</span>')) + '</div>';
-        }).join('');
-      }
+      casetaBitacora_ = d.bitacora || [];
+      bit.innerHTML = '<label>Año</label><select id="bit-filtro-anio-c" onchange="pintarListaBitacoraCaseta_()"></select><label>Mes</label><select id="bit-filtro-mes-c" onchange="pintarListaBitacoraCaseta_()"><option value="">Todos</option><option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option><option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option><option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select><div id="bit-lista"><p class="chiquito">Cargando bitácora…</p></div>';
+      poblarFiltroBitacoraCaseta_();
+      pintarListaBitacoraCaseta_();
     }
     pintarBannerAcusesCaseta_(d.bitacora || []);
     pintarRondaCaseta(d);

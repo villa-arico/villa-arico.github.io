@@ -177,10 +177,10 @@
 .inv-btns button.activo { background: #1d7a3a; color: #fff; }
 .hall-btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .hall-btns button { width: auto !important; padding: 4px 10px !important; min-height: 0 !important; font-size: .85em; }
-.hall-btns button.activo { background: #1d7a3a; color: #fff; }
-.hall-btns button.activo.rep { background: #c22f2f; color: #fff; }
-.hall-btns button.activo.ate { background: #e3a008; color: #231a00; }
-.hall-btns button.activo.res { background: #1d7a3a; color: #fff; }
+.hall-btns button.rep { background: #c22f2f; color: #fff; opacity: .5; }
+.hall-btns button.ate { background: #e3a008; color: #231a00; opacity: .5; }
+.hall-btns button.res { background: #1d7a3a; color: #fff; opacity: .5; }
+.hall-btns button.activo { opacity: 1; font-weight: 800; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
 .hall-estado { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .82em; font-weight: 700; }
 .hall-estado.rep { background: #c22f2f; color: #fff; }
 .hall-estado.ate { background: #e3a008; color: #231a00; }
@@ -949,7 +949,7 @@ function listaHallazgosHtml_(lista, esAdmin) {
   return lista.map(function (h) {
     var botones = '', caja = '', hist = '';
     if (esAdmin) {
-      botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + (h.estado === e ? 'activo ' + claseEstadoHall_(e) : '') + '" onclick="abrirCajaHallazgo(' + h.id + ', \'' + e + '\')">' + e + '</button>'; }).join('') + '</div>';
+      botones = '<div class="hall-btns">' + ['Reportado', 'En atención', 'Resuelto'].map(function (e) { return '<button type="button" class="' + claseEstadoHall_(e) + (h.estado === e ? ' activo' : '') + '" onclick="abrirCajaHallazgo(' + h.id + ', \'' + e + '\')">' + e + '</button>'; }).join('') + '</div>';
       caja = '<div class="hall-caja oculto" id="hall-caja-' + h.id + '"><label id="hall-caja-et-' + h.id + '">Comentario</label><textarea id="hall-com-' + h.id + '" rows="2"></textarea><div class="inv-btns"><button type="button" class="btn-guardar" onclick="confirmarEstadoHallazgo(' + h.id + ', this)"><img src="guardar-icono.png" alt="">Guardar cambio</button><button type="button" onclick="cerrarCajaHallazgo(' + h.id + ')">Cancelar</button></div><div id="hall-caja-ok-' + h.id + '" class="bien"></div></div>';
     }
     if (h.historial && h.historial.length) {

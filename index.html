@@ -663,13 +663,11 @@ function pintarRondaCasa(d) {
       var tabla_ = '';
       if (sumaMens_ > 0) tabla_ += '<tr class="tc-mens"><td>Mensualidad</td><td>' + dinero(sumaMens_) + '</td></tr>' + subAc_ + subCuota_;
       tabla_ += filas_;
-      html += '<table class="tabla-cuenta"><tr class="tc-total"><td>Pago total del mes</td><td>' + dinero(e.cuota) + '</td></tr>' + tabla_ + '</table>';
+      html += '<table class="tabla-cuenta"><tr class="tc-total"><td>Total del mes</td><td>' + dinero(e.cuota) + '</td></tr>' + tabla_ + '</table>';
     } else {
       html += '<div class="monto">' + dinero(e.cuota) + '</div><p>Cuota del mes</p>';
     }
-    html += '<p><span class="pastilla ' + (e.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + (e.estado === 'Pagado' ? '✓ Pagado' : esc(e.estado)) + '</span></p>';
-    if (e.fechaPago) html += '<p>Fecha de pago: <b>' + formatoFechaAmigable_(e.fechaPago) + '</b></p>';
-    if (e.tardio) html += '<p>🚩 Pago tardío' + (e.recargo ? ' · Recargo sugerido: <b>' + dinero(e.recargo) + '</b> (5%, solo informativo)' : '') + '</p>';
+    html += '<div id="casa-mes-cadena"><p class="chiquito">Cargando el detalle de tu pago…</p></div>';
   } else { html += '<p>Sin registro de cuota todavía.</p>'; }
   if (e && d.base && d.mes >= '2026-12') {
     var b_ = d.base;
@@ -721,12 +719,69 @@ function pintarRondaCasa(d) {
     html += '<p>🧾 <b>Pago de regularización recibido: ' + dinero(ap_.pago) + '</b></p><button type="button" style="width:100%;text-align:left" onclick="alternarBuzon(this)"><span class="flecha">▸</span> Tu pago se aplicó así</button><div class="oculto">' + det_ + '</div>';
   }
   if ((d.extraordinarios || []).length) { html += '<h3>Pagos extraordinarios</h3>' + d.extraordinarios.map(function (x) { return '<div class="fila"><b>' + esc(x.concepto) + '</b><br>' + formatoFechaAmigable_(x.fecha) + ' · ' + dinero(x.monto) + ' · <span class="pastilla ' + (x.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + esc(x.estado) + '</span></div>'; }).join(''); }
-  if ((d.estados || []).length > 1) { html += '<h3>Historial</h3><table class="tabla-cuenta tabla-hist">' + d.estados.map(function (s) { return '<tr><td>' + esc(nombreMes(s.mes)) + '</td><td>' + dinero(s.cuota) + '</td><td>' + esc(s.estado) + (s.tardio ? ' 🚩 Pago tardío' : '') + '</td></tr>'; }).join('') + '</table>'; }
+  html += '<div id="casa-historial-cadena"></div>';
   document.getElementById('casa-estado').innerHTML = html;
+  cargarMesCadena_();
   pintarReglamento_(d);
   pintarMascotasCasa_(d);
   pintarFacturasCasa_(d);
   pintarObjetosCasa_(d);
+}
+var mesesCadena_ = null;
+function estadoCadena_(f) {
+  if (f.pagos >= f.cargos - 0.004) return '✓ Pagado';
+  if (f.pagos > 0) return 'Pago parcial';
+  return 'Sin pago';
+}
+function cargarMesCadena_() {
+  google.script.run.withSuccessHandler(function (filas) {
+    mesesCadena_ = filas || [];
+    pintarMesCadena_();
+    pintarHistorialCadena_();
+  }).withFailureHandler(function () {
+    var c = document.getElementById('casa-mes-cadena');
+    if (c) c.innerHTML = '<p class="chiquito">No se pudo cargar el detalle de tu pago.</p>';
+  }).resumenMesesCasa(sesion.token);
+}
+function pintarMesCadena_() {
+  var cont = document.getElementById('casa-mes-cadena');
+  if (!cont || !mesesCadena_) return;
+  var f = null;
+  mesesCadena_.forEach(function (x) { if (x.mes === mesCasa) f = x; });
+  if (!f) { cont.innerHTML = ''; return; }
+  var est_ = estadoCadena_(f);
+  var h = '<p><span class="pastilla ' + (est_ === '✓ Pagado' ? 'ok' : 'pend') + '">' + est_ + '</span></p>';
+  h += '<div class="desglose-mes"><h3>Tu pago, paso a paso</h3>';
+  h += '<div class="fila-desg"><span>Total del mes</span><b>' + dinero(f.cargos) + '</b></div>';
+  h += '<div class="fila-desg"><span>Fecha límite de pago</span><b>5 de ' + esc(nombreMes(f.mes)) + '</b></div>';
+  if (f.pagos < f.cargos - 0.004) {
+    h += '<p>🚩 ' + (f.pagos > 0 ? 'Al día 5 tu pago estaba incompleto' : 'Al día 5 no se había recibido tu pago') + ': por eso se esperaba el mes más el recargo del 5%.</p>';
+  }
+  if (f.recargoGenerado > 0) {
+    h += '<div class="fila-desg"><span>Recargo por pago tardío (5%) generado por este mes — se cargó en ' + esc(nombreMes(f.recargoMesCargo)) + '</span><b>' + dinero(f.recargoGenerado) + '</b></div>';
+  }
+  if ((f.depositos || []).length) {
+    h += f.depositos.map(function (dep) {
+      return '<div class="fila-desg"><span>Depósito' + (dep.fecha ? ' · ' + formatoFechaAmigable_(dep.fecha) : ' · sin fecha registrada') + '</span><b>' + dinero(dep.monto) + '</b></div>';
+    }).join('');
+    var sinFecha_ = f.depositos.some(function (dep) { return !dep.fecha; });
+    if (sinFecha_) h += '<p class="chiquito">NDOMI no registraba las fechas de depósito; por eso este mes no trae la suya. Desde la autogestión, cada depósito queda registrado con su fecha.</p>';
+  } else {
+    h += '<div class="fila-desg"><span>Depósitos</span><b>Sin depósitos en este mes</b></div>';
+  }
+  var quedo_ = Math.round((f.cargos - f.pagos) * 100) / 100;
+  if (quedo_ > 0.004) h += '<div class="fila-desg"><span>Quedó de este mes</span><b>' + dinero(quedo_) + '</b></div>';
+  h += '<div class="fila-desg"><span>Tu saldo acumulado al cierre del mes</span><b>' + (f.saldo > 0 ? dinero(f.saldo) : 'Sin adeudo') + '</b></div>';
+  h += '</div>';
+  cont.innerHTML = h;
+}
+function pintarHistorialCadena_() {
+  var cont = document.getElementById('casa-historial-cadena');
+  if (!cont) return;
+  if (!mesesCadena_ || mesesCadena_.length < 2) { cont.innerHTML = ''; return; }
+  cont.innerHTML = '<h3>Historial</h3><table class="tabla-cuenta tabla-hist"><tr><td>Mes</td><td>Total</td><td>Pagó</td><td>Estado</td></tr>' + mesesCadena_.slice().reverse().map(function (s) {
+    return '<tr><td>' + esc(nombreMes(s.mes)) + '</td><td>' + dinero(s.cargos) + '</td><td>' + dinero(s.pagos) + '</td><td>' + estadoCadena_(s) + '</td></tr>';
+  }).join('') + '</table>';
 }
 var reglamentoTexto_=null;function cargarReglamentoWeb_(){if(reglamentoTexto_!==null){pintarReglamentoWeb_();return;}google.script.run.withSuccessHandler(function(l){reglamentoTexto_=l||[];pintarReglamentoWeb_();}).withFailureHandler(function(){reglamentoTexto_=[];pintarReglamentoWeb_();}).obtenerReglamentoTexto();}function pintarReglamentoWeb_(){var el=document.getElementById('reglamento-web');if(!el)return;var b=document.getElementById('reglamento-buscador');var f=b?b.value.trim().toLowerCase():'';if(!reglamentoTexto_||!reglamentoTexto_.length){el.innerHTML='<p class="chiquito">Versión web en preparación.</p>';return;}var g={},o=[];reglamentoTexto_.forEach(function(r){var c=String(r.capitulo||'Sin capítulo');if(!g[c]){g[c]=[];o.push(c);}if(f&&(c+' '+String(r.articulo||'')+' '+String(r.texto||'')).toLowerCase().indexOf(f)===-1)return;g[c].push(r);});var h='';o.forEach(function(c){if(!g[c].length)return;var a=g[c].map(function(r){return '<div class="fila"><b>'+esc(r.articulo)+'</b><br>'+esc(r.texto)+'</div>';}).join('');h+='<div class="fila"><button type="button" style="width:100%;text-align:left" onclick="alternarBuzon(this)"><span class="flecha">▸</span> '+esc(c)+'</button><div class="'+(f?'':'oculto')+'">'+a+'</div></div>';});el.innerHTML=h||'<p class="chiquito">Sin resultados para tu búsqueda.</p>';}function enviarSugerenciaReglamento(){var t=document.getElementById('reglamento-sugerencia');var x=t?t.value.trim():'';if(!x){mostrarAviso('reglamento-sugerencia-ok','Escribe tu sugerencia antes de enviarla.');return;}if(!bloquearEnvio_(botonClic_()))return;google.script.run.withSuccessHandler(function(){mostrarAviso('reglamento-sugerencia-ok','Sugerencia enviada. La administración la verá en su panel.');if(t)t.value='';}).withFailureHandler(function(e){mostrarAviso('reglamento-sugerencia-ok','No se pudo enviar: '+(e&&e.message?e.message:'intenta de nuevo.'));}).enviarBuzon(sesion.token,'Reglamento','Sugerencia sobre el reglamento',x);}function pintarReglamento_(d){
   var t = tarjetaRonda_('vista-casa', 'casa-reglamento', 'Reglamento');
@@ -1329,7 +1384,7 @@ function pintarRondaAdmin(d) {
   pintarAdminMascotas_(d);
   pintarAdminObjetos_(d);
   pintarCasetaAdmin_();
-  pintarSubidorTickets_(); pintarNomina_(); ajustarResumenMensual_(); pintarServicios_(); pintarBalance_(d); pintarResponsivas_(); pintarBaseCuota_(); pintarSaldos_(); }
+  pintarSubidorTickets_(); pintarNomina_(); ajustarResumenMensual_(); pintarServicios_(); pintarBalance_(d); pintarResponsivas_(); pintarBaseCuota_(); pintarSaldos_(); pintarCartera_(); }
 function pintarAdminEstados_(d) {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
   if (!t) return;
@@ -1757,7 +1812,7 @@ Domingo · descanso</p>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div style="overflow-x:auto"><table id="admin-resumen"></table></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <div class="tarjeta oculto"><div id="admin-cat-finanzas"></div><h2>Finanzas</h2><p class="chiquito">El dinero de la privada, en tres cajones.</p><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Ingresos', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Ingresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Egresos', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Egresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Balance', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Balance</button><button type="button" onclick="abrirModulo_('vista-admin', 'Base de la cuota', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Base de la cuota</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldos por rubro', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldos por rubro</button></div></div><div class="tarjeta oculto"><div id="admin-base-cuota"></div><h2>Base de la cuota</h2><div id="base-cuota-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-saldos"></div><h2>Saldos por rubro</h2><div id="saldos-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cat-ingresos"></div><h2>Ingresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Resumen Mensual', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Resumen Mensual</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldo por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldo por casa</button></div></div><div class="tarjeta oculto"><div id="admin-cat-egresos"></div><h2>Egresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Nómina de José Manuel', 'admin')"><span class="ficha"><img src="conserjeria-icono.png" alt=""></span>Nómina de José Manuel</button><button type="button" onclick="abrirModulo_('vista-admin', 'Relación de pagos (detalle)', 'admin')"><span class="ficha"><img src="pagos-icono.png" alt=""></span>Relación de pagos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Tickets', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Tickets</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Servicios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Servicios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-servicios"></div><h2>Servicios</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Luz', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Luz</button><button type="button" onclick="abrirModulo_('vista-admin', 'Agua', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Agua</button><button type="button" onclick="abrirModulo_('vista-admin', 'Basura', 'admin')"><span class="ficha"><img src="basura-icono.png" alt=""></span>Basura</button></div></div><div class="tarjeta oculto"><h2>Luz · CFE</h2><div id="admin-servicio-luz"></div></div><div class="tarjeta oculto"><h2>Agua</h2><div id="admin-servicio-agua"></div></div><div class="tarjeta oculto"><h2>Basura</h2><div id="admin-servicio-basura"></div></div><div class="tarjeta oculto"><div id="admin-cat-caseta"></div><h2>Caseta</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Bitácora de Caseta', 'admin')"><span class="ficha"><img src="caseta-bitacora.png" alt=""></span>Bitácora de Caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Inventario de caseta', 'admin')"><span class="ficha"><img src="caseta-inventario.png" alt=""></span>Inventario de caseta</button></div></div><div class="tarjeta oculto"><div id="admin-cat-proyectos"></div><h2>Proyectos y mejoras</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Proyectos', 'admin')"><span class="ficha"><img src="proyectos-icono.png" alt=""></span>Proyectos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Proveedores', 'admin')"><span class="ficha"><img src="proveedores-icono.png" alt=""></span>Proveedores</button><button type="button" onclick="abrirModulo_('vista-admin', 'Extraordinarios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Extraordinarios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-buzones"></div><h2>Buzones</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Buzones', 'admin')"><span class="ficha"><img src="buzon-icono.png" alt=""></span>Mensajes de las casas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Comentarios de caseta', 'admin')"><span class="ficha"><img src="caseta-comentarios.png" alt=""></span>Comentarios de caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Reportes de cerco', 'admin')"><span class="ficha"><img src="cerco-icono.png" alt=""></span>Reportes de cerco</button><button type="button" onclick="abrirModulo_('vista-admin', 'Hallazgos', 'admin')"><span class="ficha"><img src="caseta-hallazgo.png" alt=""></span>Hallazgos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Objetos perdidos', 'admin')"><span class="ficha"><img src="objetos-icono.png" alt=""></span>Objetos perdidos</button></div></div><div class="tarjeta oculto"><div id="admin-cat-documentos"></div><h2>Documentos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Facturas', 'admin')"><span class="ficha"><img src="facturas-icono.png" alt=""></span>Facturas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Responsivas', 'admin')"><span class="ficha"><img src="accesos-icono.png" alt=""></span>Responsivas</button></div></div><div class="tarjeta oculto"><h2>Balance</h2><div id="admin-balance"></div></div><div class="tarjeta oculto"><h2>Responsivas</h2><div id="admin-responsivas"></div></div><div class="tarjeta sin-boton oculto">
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <div class="tarjeta oculto"><div id="admin-cat-finanzas"></div><h2>Finanzas</h2><p class="chiquito">El dinero de la privada, en tres cajones.</p><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Ingresos', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Ingresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Egresos', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Egresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Balance', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Balance</button><button type="button" onclick="abrirModulo_('vista-admin', 'Base de la cuota', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Base de la cuota</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldos por rubro', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldos por rubro</button><button type="button" onclick="abrirModulo_('vista-admin', 'Cartera por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Cartera por casa</button></div></div><div class="tarjeta oculto"><div id="admin-base-cuota"></div><h2>Base de la cuota</h2><div id="base-cuota-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-saldos"></div><h2>Saldos por rubro</h2><div id="saldos-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cartera"></div><h2>Cartera por casa</h2><div id="cartera-cuerpo"></div></div><div class="tarjeta sin-boton oculto"><div id="admin-detalle-rubro"></div><h2 id="detalle-rubro-titulo">Detalle de rubro</h2><div id="detalle-rubro-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cat-ingresos"></div><h2>Ingresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Resumen Mensual', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Resumen Mensual</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldo por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldo por casa</button></div></div><div class="tarjeta oculto"><div id="admin-cat-egresos"></div><h2>Egresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Nómina de José Manuel', 'admin')"><span class="ficha"><img src="conserjeria-icono.png" alt=""></span>Nómina de José Manuel</button><button type="button" onclick="abrirModulo_('vista-admin', 'Relación de pagos (detalle)', 'admin')"><span class="ficha"><img src="pagos-icono.png" alt=""></span>Relación de pagos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Tickets', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Tickets</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Servicios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Servicios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-servicios"></div><h2>Servicios</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Luz', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Luz</button><button type="button" onclick="abrirModulo_('vista-admin', 'Agua', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Agua</button><button type="button" onclick="abrirModulo_('vista-admin', 'Basura', 'admin')"><span class="ficha"><img src="basura-icono.png" alt=""></span>Basura</button></div></div><div class="tarjeta oculto"><h2>Luz · CFE</h2><div id="admin-servicio-luz"></div></div><div class="tarjeta oculto"><h2>Agua</h2><div id="admin-servicio-agua"></div></div><div class="tarjeta oculto"><h2>Basura</h2><div id="admin-servicio-basura"></div></div><div class="tarjeta oculto"><div id="admin-cat-caseta"></div><h2>Caseta</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Bitácora de Caseta', 'admin')"><span class="ficha"><img src="caseta-bitacora.png" alt=""></span>Bitácora de Caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Inventario de caseta', 'admin')"><span class="ficha"><img src="caseta-inventario.png" alt=""></span>Inventario de caseta</button></div></div><div class="tarjeta oculto"><div id="admin-cat-proyectos"></div><h2>Proyectos y mejoras</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Proyectos', 'admin')"><span class="ficha"><img src="proyectos-icono.png" alt=""></span>Proyectos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Proveedores', 'admin')"><span class="ficha"><img src="proveedores-icono.png" alt=""></span>Proveedores</button><button type="button" onclick="abrirModulo_('vista-admin', 'Extraordinarios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Extraordinarios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-buzones"></div><h2>Buzones</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Buzones', 'admin')"><span class="ficha"><img src="buzon-icono.png" alt=""></span>Mensajes de las casas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Comentarios de caseta', 'admin')"><span class="ficha"><img src="caseta-comentarios.png" alt=""></span>Comentarios de caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Reportes de cerco', 'admin')"><span class="ficha"><img src="cerco-icono.png" alt=""></span>Reportes de cerco</button><button type="button" onclick="abrirModulo_('vista-admin', 'Hallazgos', 'admin')"><span class="ficha"><img src="caseta-hallazgo.png" alt=""></span>Hallazgos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Objetos perdidos', 'admin')"><span class="ficha"><img src="objetos-icono.png" alt=""></span>Objetos perdidos</button></div></div><div class="tarjeta oculto"><div id="admin-cat-documentos"></div><h2>Documentos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Facturas', 'admin')"><span class="ficha"><img src="facturas-icono.png" alt=""></span>Facturas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Responsivas', 'admin')"><span class="ficha"><img src="accesos-icono.png" alt=""></span>Responsivas</button></div></div><div class="tarjeta oculto"><h2>Balance</h2><div id="admin-balance"></div></div><div class="tarjeta oculto"><h2>Responsivas</h2><div id="admin-responsivas"></div></div><div class="tarjeta sin-boton oculto">
 <h2 id="admin-ficha-titulo">Ficha de casa</h2>
 <div id="admin-ficha"><p class="chiquito">Elige una casa en Resumen Mensual o en Saldo por casa.</p></div>
 </div>
@@ -2136,7 +2191,7 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.id === 'caseta-hallazgos') return 'Hallazgos';
   if (tarjeta.id === 'caseta-inventario') return 'Inventario';
   if (tarjeta.id === 'caseta-comentarios') return 'Comentarios';
-  if (tarjeta.querySelector('#admin-ficha')) return 'Ficha de casa'; if (tarjeta.querySelector('#admin-extracto')) return 'Extracto histórico'; if (tarjeta.querySelector('#admin-cat-finanzas')) return 'Categoría Finanzas'; if (tarjeta.querySelector('#admin-base-cuota')) return 'Base de la cuota'; if (tarjeta.querySelector('#admin-saldos')) return 'Saldos por rubro';
+  if (tarjeta.querySelector('#admin-ficha')) return 'Ficha de casa'; if (tarjeta.querySelector('#admin-extracto')) return 'Extracto histórico'; if (tarjeta.querySelector('#admin-cat-finanzas')) return 'Categoría Finanzas'; if (tarjeta.querySelector('#admin-base-cuota')) return 'Base de la cuota'; if (tarjeta.querySelector('#admin-saldos')) return 'Saldos por rubro'; if (tarjeta.querySelector('#admin-cartera')) return 'Cartera por casa'; if (tarjeta.querySelector('#admin-detalle-rubro')) return 'Detalle de rubro';
         if (tarjeta.querySelector('#admin-cat-ingresos')) return 'Categoría Ingresos';
         if (tarjeta.querySelector('#admin-cat-egresos')) return 'Categoría Egresos';
         if (tarjeta.querySelector('#admin-cat-servicios')) return 'Categoría Servicios';
@@ -3202,10 +3257,10 @@ function entrarCasetaTemporal_() {
 // abierto (p. ej. al cambiar de mes), se queda en el módulo.
 var ETIQUETAS_CUADRICULA_ = { 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería', 'Categoría Finanzas': 'Finanzas', 'Categoría Buzones': 'Buzones', 'Categoría Documentos': 'Documentos', 'Categoría Caseta': 'Caseta', 'Categoría Proyectos': 'Proyectos y mejoras' };
 var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario': 'caseta-inventario.png', 'Bitácora': 'caseta-bitacora.png', 'Comentarios': 'caseta-comentarios.png', 'Enviar mensaje': 'buzon-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Categoría Finanzas': 'pagos-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'facturas-icono.png' };
-var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Relación de pagos (detalle)': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario de caseta': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina de José Manuel': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
+var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Cartera por casa': 'cuenta-icono.png', 'Relación de pagos (detalle)': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Inventario de caseta': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina de José Manuel': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
 var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
-var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos (detalle)': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina de José Manuel': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Inventario de caseta': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
+var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos (detalle)': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina de José Manuel': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Inventario de caseta': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
   function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   var vista = document.getElementById(vistaId);
   if (!vista) return;
@@ -3384,7 +3439,7 @@ function pintarFichaCasa_(f) {
   if (!cont) return;
   var cj = f.cajones || { mensualidades: [], recargos: [], extraordinarias: [], adicionales: [], ajustes: [], asociacion: [] };
   function suma(arr) { return (arr || []).reduce(function (a, l) { return a + l.monto; }, 0); }
-  var html = '<p><b>Casa ' + esc(f.casa) + '</b>' + (f.nombre ? ' · ' + esc(f.nombre) : '') + '</p>';
+  var html = '<p><b>Casa ' + esc(f.casa) + '</b>' + (f.nombre ? ' · ' + esc(f.nombre) : '') + '</p><div id="ficha-adeudo-bloque">';
   if (f.saldoFinal < 0) {
     html += '<p>🟢 <b>Saldo a favor: ' + dinero(-f.saldoFinal) + '</b> según la cadena de resúmenes.</p>';
   } else if (f.adeudoTotal > 0) {
@@ -3395,6 +3450,7 @@ function pintarFichaCasa_(f) {
     html += '<p>🟢 <b>Sin adeudo.</b></p>';
     if (f.residuo < -0.01) html += '<p class="chiquito">La cadena de resúmenes de NDOMI dejaba ' + dinero(-f.residuo) + ' sin explicar; quedó absorbido en la entrega-recepción.</p>';
   }
+  html += '</div><div id="ficha-recargos-extra"></div>';
   function cajon(titulo, arr, tipo, sub) {
     if (!arr || !arr.length) return '';
     var h = '<h3>' + titulo + ' — ' + dinero(suma(arr)) + '</h3>';
@@ -3414,6 +3470,7 @@ function pintarFichaCasa_(f) {
   html += '<p><button type="button" onclick="abrirExtractoCasa_()">Ver extracto histórico completo</button></p>';
   html += '<p class="chiquito">Cada renglón se acredita con el resumen de NDOMI de su mes (📄). Todo sujeto a aclaración.</p>';
   cont.innerHTML = html;
+  cargarRecargosExtraFicha_(f);
 }
 function abrirExtractoCasa_() {
   if (!fichaActual_) return;
@@ -3588,11 +3645,12 @@ function pintarSaldos_() {
   if (!el) return;
   google.script.run.withSuccessHandler(function (d) {
     if (!d) { el.innerHTML = '<p class="chiquito">Sin datos.</p>'; return; }
-    function filaS_(nombre, x) { return '<tr><td>' + nombre + '</td><td>' + dinero(x.aportado) + '</td><td>' + dinero(x.egresos) + '</td><td><b>' + dinero(x.saldo) + '</b></td></tr>'; }
+    function filaS_(nombre, x, clave) { var nom_ = clave ? '<a href="#" onclick="abrirDetalleRubro_(\'' + clave + '\');return false">' + nombre + '</a>' : nombre; return '<tr><td>' + nom_ + '</td><td>' + dinero(x.aportado) + '</td><td>' + dinero(x.egresos) + '</td><td><b>' + dinero(x.saldo) + '</b></td></tr>'; }
     var h = '<p class="chiquito">Cuánto dinero hay hoy en cada fondo, con lo cobrado y gastado de la autogestión (desde diciembre de 2026). El fondo que devolvió NDOMI va como saldo inicial sin desglose, porque su información por rubro es limitada. Los gastos con ticket que no corresponden a un rubro establecido caen al Fondo de contingencia.</p>'
+      + '<p class="chiquito">Toca un fondo para ver su detalle mes por mes de 2026.</p>'
       + '<table class="tabla-cuenta"><tr class="tc-total"><td>Fondo</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
-      + d.fondos.map(function (f) { return filaS_(esc(f.nombre), f); }).join('')
-      + filaS_('Asociación de Colonos (cuenta aparte)', d.ac)
+      + d.fondos.map(function (f) { return filaS_(esc(f.nombre), f, f.clave); }).join('')
+      + filaS_('Asociación de Colonos (cuenta aparte)', d.ac, 'ac')
       + '</table>';
     if (d.proyectos && d.proyectos.length) {
       h += '<h3 style="color:#fff">Proyectos vivos</h3><table class="tabla-cuenta"><tr class="tc-total"><td>Proyecto</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
@@ -3603,6 +3661,88 @@ function pintarSaldos_() {
       + '<div class="saldo-box"><div class="chiquito">TOTAL EN CUENTA</div><div class="saldo-num">' + dinero(d.total) + '</div></div>';
     el.innerHTML = h;
   }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los saldos.</p>'; }).saldosRubros(sesion.token);
+}
+
+function abrirDetalleRubro_(clave) {
+  abrirModulo_('vista-admin', 'Detalle de rubro', 'admin');
+  var cont = document.getElementById('detalle-rubro-cuerpo');
+  if (cont) cont.innerHTML = '<p class="chiquito">Cargando el detalle…</p>';
+  google.script.run.withSuccessHandler(function (d) { pintarDetalleRubro_(d); })
+    .withFailureHandler(function () { if (cont) cont.innerHTML = '<p class="chiquito">No se pudo cargar el detalle.</p>'; })
+    .detalleRubro(sesion.token, clave);
+}
+
+function pintarDetalleRubro_(d) {
+  var el = document.getElementById('detalle-rubro-cuerpo');
+  if (!el || !d) return;
+  var tit = document.getElementById('detalle-rubro-titulo');
+  if (tit) tit.textContent = 'Detalle · ' + d.nombre;
+  var h = '<p class="chiquito">Mes por mes de 2026, con lo que entró y salió de este fondo. Lo recabado se acredita al mes al que corresponde la cuota, aunque la casa haya pagado después.</p>';
+  if (d.saldoInicial !== null && d.saldoInicial !== undefined) {
+    h += '<div class="fila-desg"><span>Saldo al 31 de diciembre de 2025 (reconstrucción de la era NDOMI)</span><b>' + dinero(d.saldoInicial) + '</b></div>';
+    if (d.ajusteReconstruccion) h += '<div class="fila-desg"><span>Ajuste de reconstrucción (diferencia de lectura de los resúmenes)</span><b>' + dinero(d.ajusteReconstruccion) + '</b></div>';
+  }
+  h += '<table class="tabla-cuenta"><tr class="tc-total"><td>Mes</td><td>Por casa</td><td>Casas que pagaron</td><td>Se recabó</td><td>Se pagó</td><td>Total del mes</td><td>Acumulado</td></tr>'
+    + d.filas.map(function (f) {
+        return '<tr><td>' + esc(nombreMes(f.mes)) + '</td><td>' + dinero(f.porCasa) + '</td><td>' + f.casasQuePagaron + '</td><td>' + dinero(f.seRecabo) + '</td><td>' + dinero(f.sePago) + '</td><td>' + dinero(f.totalMes) + '</td><td>' + (f.acumulado === null ? '—' : '<b>' + dinero(f.acumulado) + '</b>') + '</td></tr>';
+      }).join('')
+    + '</table>';
+  if (d.cierre !== null && d.cierre !== undefined) {
+    h += '<div class="saldo-box"><div class="chiquito">SALDO DEL FONDO AL CIERRE DE 2026</div><div class="saldo-num">' + dinero(d.cierre) + '</div></div>';
+  } else {
+    h += '<p class="chiquito">El saldo inicial de este fondo al cierre de 2025 aún no se fija desde la reconstrucción de la era NDOMI; por eso el acumulado se mostrará cuando esté definido. Lo recabado y pagado de cada mes sí es definitivo: sale del Historial del portal.</p>';
+  }
+  el.innerHTML = h;
+}
+
+function pintarCartera_() {
+  var el = document.getElementById('cartera-cuerpo');
+  if (!el) return;
+  var inp = document.getElementById('cartera-mes');
+  var mes = inp ? inp.value : '';
+  google.script.run.withSuccessHandler(function (d) {
+    if (!d) { el.innerHTML = '<p class="chiquito">Sin datos.</p>'; return; }
+    function filaC_(c) {
+      return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td>'
+        + '<td>' + dinero(c.cuotaMensual) + '</td><td>' + dinero(c.moratorios) + '</td><td>' + dinero(c.extraordinarias) + '</td><td>' + dinero(c.recargosExtra) + '</td><td><b>' + dinero(c.total) + '</b></td></tr>';
+    }
+    el.innerHTML = '<p class="chiquito">Cuánto debe cada casa al corte, desglosado por concepto. Toca el número de una casa para abrir su ficha. Vista solo de Administración: el detalle nominal de adeudos no se muestra a las casas (solo el reporte mensual los nombra).</p>'
+      + '<label>Mes de corte</label><input id="cartera-mes" type="month" value="' + esc(d.mes) + '" onchange="pintarCartera_()">'
+      + '<table class="tabla-cuenta"><tr class="tc-total"><td>Casa</td><td>Cuota mensual</td><td>Moratorios</td><td>Cuotas extraordinarias</td><td>Recargos s/ extraordinarias</td><td>Total</td></tr>'
+      + d.casas.map(filaC_).join('')
+      + '<tr class="tc-total"><td>Total</td><td></td><td></td><td></td><td></td><td>' + dinero(d.totalCartera) + '</td></tr></table>'
+      + '<p class="chiquito">El total de cada casa es su saldo del Historial más sus recargos sobre extraordinarias vigentes (Art. 50): es la misma cifra de su ficha y del adeudo total del portal.</p>';
+  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la cartera.</p>'; }).carteraCasas(sesion.token, mes);
+}
+
+function cargarRecargosExtraFicha_(f) {
+  if (!f || !f.casa) return;
+  google.script.run.withSuccessHandler(function (r) {
+    if (!r || !(r.total > 0)) return;
+    if (!fichaActual_ || fichaActual_.casa !== f.casa) return;
+    var dest = document.getElementById('ficha-recargos-extra');
+    if (!dest) return;
+    dest.innerHTML = '<h3>Recargos sobre cuotas extraordinarias (Art. 50) — ' + dinero(r.total) + '</h3>'
+      + '<p class="chiquito">Recargo del 5% por mes vencido sobre las cuotas extraordinarias no pagadas, según el Artículo 50 del Reglamento.</p>'
+      + '<table>' + (r.filas || []).map(function (x) {
+          var vivo_ = Math.max(0, (Number(x.monto) || 0) - (Number(x.pagado) || 0));
+          if (vivo_ <= 0) return '';
+          var frase_ = esc(x.concepto || 'Recargo Art. 50') + ' · generado en ' + esc(nombreMes(x.mesGenerado)) + (x.mesOrigen ? ' · origen ' + esc(nombreMes(x.mesOrigen)) : '') + (x.pagado > 0 ? ' · pagado ' + dinero(x.pagado) : '');
+          return '<tr><td>' + frase_ + '</td><td style="text-align:right">' + dinero(vivo_) + '</td></tr>';
+        }).join('') + '</table>';
+    var bloque = document.getElementById('ficha-adeudo-bloque');
+    if (bloque) {
+      var neto_ = Math.round(((Number(f.saldoFinal) || 0) + r.total) * 100) / 100;
+      if (neto_ > 0.005) {
+        bloque.innerHTML = '<p style="font-size:1.25em">🔴 <b>Adeudo total: ' + dinero(neto_) + '</b></p>'
+          + '<p class="chiquito">Incluye ' + dinero(r.total) + ' de recargos sobre cuotas extraordinarias (Art. 50); el adeudo de la cadena de resúmenes es ' + dinero(Math.max(0, f.adeudoTotal)) + '.</p>';
+      } else if (neto_ < -0.005) {
+        bloque.innerHTML = '<p>🟢 <b>Saldo a favor: ' + dinero(-neto_) + '</b> ya descontados los recargos sobre extraordinarias.</p>';
+      } else {
+        bloque.innerHTML = '<p>🟢 <b>Sin adeudo.</b></p>';
+      }
+    }
+  }).withFailureHandler(function () { /* sin ledger disponible: la ficha queda como está */ }).recargosExtraCasa(sesion.token, f.casa, '');
 }
 </script>
 </body>

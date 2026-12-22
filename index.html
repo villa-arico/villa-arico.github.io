@@ -1333,10 +1333,47 @@ function cargarCaseta() {
         }).join('');
       }
     }
+    pintarBannerAcusesCaseta_(d.bitacora || []);
     pintarRondaCaseta(d);
     pintarCasetaModulos_();
     aplicarCuadricula_('vista-caseta', ORDEN_PESTANAS_CASETA_, 'caseta', ICONOS_CASETA_);
   }).withFailureHandler(function (e) { ocultarCarga_(); document.getElementById('vista-caseta').classList.remove('oculto'); aplicarCuadricula_('vista-caseta', ORDEN_PESTANAS_CASETA_, 'caseta', ICONOS_CASETA_); var bit = document.getElementById('caseta-bitacora'); if (bit) bit.innerHTML = '<p>No se pudo cargar la vista de Caseta: ' + esc(e && e.message ? e.message : 'intenta de nuevo.') + '</p>'; }).datosCaseta(sesion.token);
+}
+
+function acusesVistosCaseta_() {
+  try { var v = JSON.parse(localStorage.getItem('apprico_caseta_acuses_v1') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function claveAcuseCaseta_(p) { return String(p.fila != null ? p.fila : (p.casa + '|' + p.fecha)) + '|' + String(p.fechaRecibido || ''); }
+var acusesCasetaEnPantalla_ = [];
+function pintarBannerAcusesCaseta_(bitacora) {
+  var vista = document.getElementById('vista-caseta');
+  if (!vista) return;
+  var el = document.getElementById('caseta-banner-acuses');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'caseta-banner-acuses';
+    el.className = 'banner-voto oculto';
+    var saludo = vista.querySelector('.saludo-barra');
+    if (saludo && saludo.nextSibling) vista.insertBefore(el, saludo.nextSibling);
+    else vista.insertBefore(el, vista.firstChild);
+  }
+  var vistos = acusesVistosCaseta_();
+  var nuevos = (bitacora || []).filter(function (p) {
+    return p.estado !== 'Mensaje de Caseta' && p.recibidoCasa && vistos.indexOf(claveAcuseCaseta_(p)) === -1;
+  });
+  acusesCasetaEnPantalla_ = nuevos.map(claveAcuseCaseta_);
+  if (!nuevos.length) { el.innerHTML = ''; el.classList.add('oculto'); return; }
+  el.innerHTML = nuevos.slice().reverse().map(function (p) {
+    return '<div>✅ Casa ' + esc(p.casa) + ' confirmó que recibió su paquete<br><span style="font-weight:400">' + esc(p.detalle) + (p.fechaRecibido ? ' · ' + formatoFechaAmigable_(p.fechaRecibido) : '') + '</span></div>';
+  }).join('') + '<button type="button" style="margin-top:8px" onclick="marcarAcusesCasetaVistos_()">Enterado</button>';
+  el.classList.remove('oculto');
+}
+function marcarAcusesCasetaVistos_() {
+  var vistos = acusesVistosCaseta_();
+  acusesCasetaEnPantalla_.forEach(function (k) { if (vistos.indexOf(k) === -1) vistos.push(k); });
+  try { localStorage.setItem('apprico_caseta_acuses_v1', JSON.stringify(vistos.slice(-300))); } catch (e) {}
+  var el = document.getElementById('caseta-banner-acuses');
+  if (el) { el.innerHTML = ''; el.classList.add('oculto'); }
 }
 
 function registrarPaquete() {

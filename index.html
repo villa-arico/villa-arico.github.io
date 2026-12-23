@@ -1520,6 +1520,73 @@ function subirReciboExp_(btn, id) {
     });
   });
 }
+function calendarioPagosHtml_(exp) {
+  var emp = exp.empleado || {};
+  var sueldo = Number(emp.sueldo) || 0;
+  if (!sueldo) return '';
+  function R2(x) { return Math.round(x * 100) / 100; }
+  var quincena = R2(sueldo / 2);
+  var diario = sueldo / 30;
+  var pagadas = {};
+  (exp.recibos || []).forEach(function (a) {
+    (a.meses || []).forEach(function (m) {
+      (m.items || []).forEach(function (it) {
+        if (String(it.tipo) !== 'Quincena') return;
+        var f = String(it.fecha || '');
+        if (f.length < 10) return;
+        var mitad = Number(f.slice(8, 10)) <= 15 ? 'A' : 'B';
+        pagadas[f.slice(0, 7) + '-' + mitad] = 1;
+      });
+    });
+  });
+  function aguinaldoPagado_(anio) {
+    var ok = false;
+    (exp.recibos || []).forEach(function (a) {
+      (a.meses || []).forEach(function (m) {
+        (m.items || []).forEach(function (it) {
+          if (String(it.fecha || '').slice(0, 4) !== String(anio)) return;
+          if (/aguinaldo/i.test(String(it.tipo || '') + ' ' + String(it.concepto || ''))) ok = true;
+        });
+      });
+    });
+    return ok;
+  }
+  var hoy = new Date();
+  function fmt(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  var ingreso = String(emp.fechaIngreso || '');
+  var mesIni = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  if (ingreso.length >= 7) {
+    var mi = new Date(Number(ingreso.slice(0, 4)), Number(ingreso.slice(5, 7)) - 1, 1);
+    if (mi < mesIni) mesIni = mi;
+  }
+  var limite = new Date(hoy.getFullYear() + 1, 11, 31);
+  var filas = [];
+  var cursor = new Date(mesIni.getTime());
+  while (cursor <= limite) {
+    var anio = cursor.getFullYear(), mesN = cursor.getMonth();
+    var mesStr = anio + '-' + ('0' + (mesN + 1)).slice(-2);
+    var f15 = fmt(new Date(anio, mesN, 15));
+    var fFin = fmt(new Date(anio, mesN + 1, 0));
+    if (!ingreso || f15 >= ingreso) filas.push({ fecha: f15, concepto: 'Quincena', monto: quincena, pagado: !!pagadas[mesStr + '-A'] });
+    if (!ingreso || fFin >= ingreso) filas.push({ fecha: fFin, concepto: 'Quincena', monto: quincena, pagado: !!pagadas[mesStr + '-B'] });
+    if (mesN === 11) {
+      var trabajados = 365;
+      if (ingreso.slice(0, 4) === String(anio) && ingreso.length >= 10) {
+        var ini = new Date(Number(ingreso.slice(0, 4)), Number(ingreso.slice(5, 7)) - 1, Number(ingreso.slice(8, 10)));
+        trabajados = Math.round((new Date(anio, 11, 31) - ini) / 86400000) + 1;
+      }
+      var montoAg = R2(15 * diario * trabajados / 365);
+      filas.push({ fecha: anio + '-12-20', concepto: 'Aguinaldo' + (trabajados < 365 ? ' proporcional (' + trabajados + ' días trabajados)' : ''), monto: montoAg, pagado: aguinaldoPagado_(anio) });
+    }
+    cursor = new Date(anio, mesN + 1, 1);
+  }
+  filas.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+  var hoyStr = fmt(hoy);
+  return '<h4>Calendario de pagos</h4><table><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Estado</th></tr>' + filas.map(function (f) {
+    var estado = f.pagado ? 'Pagado' : (f.fecha < hoyStr ? 'Pendiente' : 'Programado');
+    return '<tr><td>' + esc(formatoFechaAmigable(f.fecha)) + '</td><td>' + esc(f.concepto) + '</td><td>' + dinero(f.monto) + '</td><td>' + estado + '</td></tr>';
+  }).join('') + '</table><p class="chiquito">Quincenas los días 15 y fin de mes. El aguinaldo se paga antes del 20 de diciembre: 15 días de sueldo, proporcional el primer año según la fecha de ingreso.</p>';
+}
 function pintarExpediente_(d) {
   var v = document.getElementById('nomina-vista-expediente');
   if (!v || !d || !d.empleado) return;
@@ -1553,6 +1620,7 @@ function pintarExpediente_(d) {
   html += pend || '<p class="chiquito">Sin pagos próximos calculados.</p>';
   if ((r.saldoPrestamos || 0) > 0) html += '<p class="chiquito">Saldo de préstamos: <b>' + dinero(r.saldoPrestamos) + '</b></p>';
   html += '<p class="chiquito">Pagado acumulado (quincenas y bonos): <b>' + dinero(r.pagadoTotal || 0) + '</b> · Días de permiso: <b>' + (r.diasPermisos || 0) + '</b></p>';
+  html += calendarioPagosHtml_(d);
   html += '<h5>Recibos de nómina</h5>';
   var rec = d.recibos || [];
   if (!rec.length) html += '<p class="chiquito">Sin pagos registrados todavía.</p>';
@@ -1750,7 +1818,7 @@ function pintarRondaAdmin(d) {
     var tSaldo = tarjetaRonda_('vista-admin', 'admin-saldo-casa', 'Saldo por casa');
     if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td id="saldo-casa-' + esc(c.casa) + '">…</td></tr>'; }).join('') + '</table>'; pintarSaldosAlCorte_((d.resumen || [])); }
   }
-  pintarAdminEstados_(d);
+  pintarRelacionEgresos_();
   pintarAdminExtraordinarios_(d);
   pintarAdminFacturas_(d);
   pintarAdminMascotas_(d);
@@ -1770,8 +1838,81 @@ function pintarSaldosAlCorte_(resumen) {
     else { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }
   }).withFailureHandler(function () { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }).saldosAlCorte(sesion.token);
 }
+function pintarRelacionEgresos_() {
+  var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos');
+  if (!t) return;
+  var c = t.querySelector('.ronda-cuerpo');
+  if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
+  if (c.getAttribute('data-cargado') === '1') return;
+  c.setAttribute('data-cargado', '1');
+  var mesHoy = (typeof mesActual_ === 'function') ? mesActual_() : '2026-12';
+  c.innerHTML = '<label>Mes del reporte</label><select id="rel-mes"><option value="' + esc(mesHoy) + '">' + esc(nombreMes(mesHoy)) + '</option></select>'
+    + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="generarReporteRelacion_()"><img src="pagos-icono.png" alt="">Generar reporte</button>'
+    + '<div id="relacion-reporte"></div>'
+    + '<div style="height:14px"></div><h3>Pagos por año y mes</h3><div id="relacion-lista"><p class="chiquito">Cargando la relación de pagos…</p></div>';
+  var lista = c.querySelector('#relacion-lista');
+  google.script.run.withSuccessHandler(function (r) {
+    if (!r || !(r.anios || []).length) { lista.innerHTML = '<p class="chiquito">Todavía no hay pagos a proveedores registrados en el portal.</p>'; return; }
+    var h = '<p class="chiquito">Los pagos que hace la administración a proveedores: basura, nómina, reparaciones, proyectos y demás egresos. No son los pagos de las casas. Total registrado: <b>' + dinero(r.total) + '</b> en ' + r.n + ' pagos.</p>';
+    (r.anios || []).forEach(function (a) {
+      h += '<h3>' + esc(a.anio) + ' · ' + dinero(a.total) + '</h3>';
+      (a.meses || []).forEach(function (m) {
+        h += '<h4>' + esc(nombreMes(m.mes)) + ' · ' + dinero(m.total) + '</h4>';
+        h += '<table><tr><th>Fecha</th><th>Rubro</th><th>Concepto</th><th>Monto</th><th></th></tr>' + (m.items || []).map(function (it) {
+          return '<tr><td>' + esc(formatoFechaAmigable(it.fecha)) + '</td><td>' + esc(it.rubro) + '</td><td>' + esc(it.concepto) + '</td><td>' + dinero(it.monto) + '</td><td>' + (it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">📄 Respaldo</a>' : '') + '</td></tr>';
+        }).join('') + '</table>';
+      });
+    });
+    lista.innerHTML = h;
+  }).withFailureHandler(function (e) {
+    lista.innerHTML = '<p class="chiquito">No se pudo cargar la relación de pagos.</p>';
+  }).relacionEgresos(sesion.token);
+}
+function generarReporteRelacion_() {
+  var sel = document.getElementById('rel-mes');
+  var mes = sel ? sel.value : '';
+  var el = document.getElementById('relacion-reporte');
+  if (el) el.innerHTML = '<p class="chiquito">Generando el reporte…</p>';
+  google.script.run.withSuccessHandler(function (r) {
+    if (!r) { if (el) el.innerHTML = '<p class="chiquito">No se pudo generar el reporte.</p>'; return; }
+    if (sel && (r.meses || []).length) {
+      sel.innerHTML = (r.meses || []).map(function (m) { return '<option value="' + esc(m) + '"' + (m === r.mes ? ' selected' : '') + '>' + esc(nombreMes(m)) + '</option>'; }).join('');
+    }
+    pintarReporteRelacion_(r);
+  }).withFailureHandler(function () {
+    if (el) el.innerHTML = '<p class="chiquito">No se pudo generar el reporte.</p>';
+  }).reporteRelacion(sesion.token, mes);
+}
+function pintarReporteRelacion_(r) {
+  var el = document.getElementById('relacion-reporte');
+  if (!el) return;
+  var s = r.saldos || {};
+  var fondos = (s.fondos || []).map(function (f) {
+    return '<div class="cr-fila"><span>' + esc(f.nombre) + '</span><b>' + dinero(f.saldo) + '</b></div>';
+  }).join('');
+  var proys = (s.proyectos || []).map(function (p) {
+    return '<div class="cr-fila"><span>Proyecto · ' + esc(p.nombre) + '</span><b>' + dinero(p.saldo) + '</b></div>';
+  }).join('');
+  var rubros = (r.egresos.rubros || []).map(function (x) {
+    return '<div class="cr-fila"><span>' + esc(x.rubro) + '</span><b>' + dinero(x.total) + '</b></div>';
+  }).join('');
+  var hoy = new Date();
+  var fechaGen = hoy.getDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][hoy.getMonth()] + ' de ' + hoy.getFullYear();
+  el.innerHTML = '<div class="cuadro-reporte">'
+    + '<div class="cr-cabeza"><b>VILLA ARICO</b><span>Relación de pagos · ' + esc(nombreMes(r.mes)) + '</span></div>'
+    + '<div class="cr-fila"><span>Ingresos del mes (cobrado a las casas)</span><b>' + dinero(r.ingresos.total) + '</b></div>'
+    + '<p class="cr-nota">Pagaron ' + r.ingresos.pagaron + ' de ' + r.ingresos.casas + ' casas.</p>'
+    + '<h4>Egresos del mes por rubro</h4>' + (rubros || '<p class="cr-nota">Sin egresos registrados en el mes.</p>')
+    + '<div class="cr-fila"><span>Total de egresos</span><b>' + dinero(r.egresos.total) + '</b></div>'
+    + '<div class="cr-balance"><span>Balance del mes</span><b>' + (r.balance < 0 ? '−' : '+') + dinero(Math.abs(r.balance)) + '</b></div>'
+    + '<h4>Saldos por fondo (actuales)</h4>' + fondos
+    + '<div class="cr-fila"><span>Asociación de Colonos (cuenta aparte)</span><b>' + dinero(s.ac ? s.ac.saldo : 0) + '</b></div>' + proys
+    + '<div class="cr-fila"><span><b>Total en fondos</b></span><b>' + dinero(s.total || 0) + '</b></div>'
+    + '<p class="cr-nota">Reporte generado desde los datos del portal el ' + fechaGen + '. Los saldos por fondo son los actuales; el balance es solo del mes.</p>'
+    + '</div>';
+}
 function pintarAdminEstados_(d) {
-  var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
+  var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos');
   if (!t) return;
   var c = t.querySelector('.ronda-cuerpo');
   if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
@@ -2188,7 +2329,7 @@ Domingo · descanso</p>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div style="overflow-x:auto"><table id="admin-resumen"></table></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <div class="tarjeta oculto"><div id="admin-cat-finanzas"></div><h2>Finanzas</h2><p class="chiquito">El dinero de la privada, en tres cajones.</p><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Ingresos', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Ingresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Egresos', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Egresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Balance', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Balance</button><button type="button" onclick="abrirModulo_('vista-admin', 'Base de la cuota', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Base de la cuota</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldos por rubro', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldos por rubro</button><button type="button" onclick="abrirModulo_('vista-admin', 'Cartera por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Cartera por casa</button></div></div><div class="tarjeta oculto"><div id="admin-base-cuota"></div><h2>Base de la cuota</h2><div id="base-cuota-cuerpo"></div></div><div class="tarjeta oculto"><h2>Saldos por rubro</h2><div id="saldos-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cartera"></div><h2>Cartera por casa</h2><div id="cartera-cuerpo"></div></div><div class="tarjeta sin-boton oculto"><div id="admin-detalle-rubro"></div><h2 id="detalle-rubro-titulo">Detalle de rubro</h2><div id="detalle-rubro-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cat-ingresos"></div><h2>Ingresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Resumen Mensual', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Resumen Mensual</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldo por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldo por casa</button></div></div><div class="tarjeta oculto"><div id="admin-cat-egresos"></div><h2>Egresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Nómina de José Manuel', 'admin')"><span class="ficha"><img src="conserjeria-icono.png" alt=""></span>Nómina de José Manuel</button><button type="button" onclick="abrirModulo_('vista-admin', 'Relación de pagos (detalle)', 'admin')"><span class="ficha"><img src="pagos-icono.png" alt=""></span>Relación de pagos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Tickets', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Tickets</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Servicios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Servicios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-servicios"></div><h2>Servicios</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Luz', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Luz</button><button type="button" onclick="abrirModulo_('vista-admin', 'Agua', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Agua</button><button type="button" onclick="abrirModulo_('vista-admin', 'Basura', 'admin')"><span class="ficha"><img src="basura-icono.png" alt=""></span>Basura</button></div></div><div class="tarjeta oculto"><h2>Luz · CFE</h2><div id="admin-servicio-luz"></div></div><div class="tarjeta oculto"><h2>Agua</h2><div id="admin-servicio-agua"></div></div><div class="tarjeta oculto"><h2>Basura</h2><div id="admin-servicio-basura"></div></div><div class="tarjeta oculto"><div id="admin-cat-caseta"></div><h2>Caseta</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Bitácora de Caseta', 'admin')"><span class="ficha"><img src="caseta-bitacora.png" alt=""></span>Bitácora de Caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Lista de compras', 'admin')"><span class="ficha"><img src="caseta-inventario.png" alt=""></span>Lista de compras</button></div></div><div class="tarjeta oculto"><div id="admin-cat-proyectos"></div><h2>Proyectos y mejoras</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Proyectos', 'admin')"><span class="ficha"><img src="proyectos-icono.png" alt=""></span>Proyectos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Proveedores', 'admin')"><span class="ficha"><img src="proveedores-icono.png" alt=""></span>Proveedores</button><button type="button" onclick="abrirModulo_('vista-admin', 'Extraordinarios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Extraordinarios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-buzones"></div><h2>Buzones</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Buzones', 'admin')"><span class="ficha"><img src="buzon-icono.png" alt=""></span>Mensajes de las casas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Comentarios de caseta', 'admin')"><span class="ficha"><img src="caseta-comentarios.png" alt=""></span>Comentarios de caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Reportes de cerco', 'admin')"><span class="ficha"><img src="cerco-icono.png" alt=""></span>Reportes de cerco</button><button type="button" onclick="abrirModulo_('vista-admin', 'Hallazgos', 'admin')"><span class="ficha"><img src="caseta-hallazgo.png" alt=""></span>Hallazgos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Objetos perdidos', 'admin')"><span class="ficha"><img src="objetos-icono.png" alt=""></span>Objetos perdidos</button></div></div><div class="tarjeta oculto"><div id="admin-cat-documentos"></div><h2>Documentos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Facturas', 'admin')"><span class="ficha"><img src="facturas-icono.png" alt=""></span>Facturas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Responsivas', 'admin')"><span class="ficha"><img src="accesos-icono.png" alt=""></span>Responsivas</button></div></div><div class="tarjeta oculto"><h2>Balance</h2><div id="admin-balance"></div></div><div class="tarjeta oculto"><h2>Responsivas</h2><div id="admin-responsivas"></div></div><div class="tarjeta sin-boton oculto">
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <div class="tarjeta oculto"><div id="admin-cat-finanzas"></div><h2>Finanzas</h2><p class="chiquito">El dinero de la privada, en tres cajones.</p><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Ingresos', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Ingresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Egresos', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Egresos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Balance', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Balance</button><button type="button" onclick="abrirModulo_('vista-admin', 'Base de la cuota', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Base de la cuota</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldos por rubro', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldos por rubro</button><button type="button" onclick="abrirModulo_('vista-admin', 'Cartera por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Cartera por casa</button></div></div><div class="tarjeta oculto"><div id="admin-base-cuota"></div><h2>Base de la cuota</h2><div id="base-cuota-cuerpo"></div></div><div class="tarjeta oculto"><h2>Saldos por rubro</h2><div id="saldos-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cartera"></div><h2>Cartera por casa</h2><div id="cartera-cuerpo"></div></div><div class="tarjeta sin-boton oculto"><div id="admin-detalle-rubro"></div><h2 id="detalle-rubro-titulo">Detalle de rubro</h2><div id="detalle-rubro-cuerpo"></div></div><div class="tarjeta oculto"><div id="admin-cat-ingresos"></div><h2>Ingresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Resumen Mensual', 'admin')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Resumen Mensual</button><button type="button" onclick="abrirModulo_('vista-admin', 'Saldo por casa', 'admin')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Saldo por casa</button></div></div><div class="tarjeta oculto"><div id="admin-cat-egresos"></div><h2>Egresos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Nómina', 'admin')"><span class="ficha"><img src="conserjeria-icono.png" alt=""></span>Nómina</button><button type="button" onclick="abrirModulo_('vista-admin', 'Relación de pagos', 'admin')"><span class="ficha"><img src="pagos-icono.png" alt=""></span>Relación de pagos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Tickets', 'admin')"><span class="ficha"><img src="tickets-icono.png" alt=""></span>Tickets</button><button type="button" onclick="abrirModulo_('vista-admin', 'Categoría Servicios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Servicios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-servicios"></div><h2>Servicios</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Luz', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Luz</button><button type="button" onclick="abrirModulo_('vista-admin', 'Agua', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Agua</button><button type="button" onclick="abrirModulo_('vista-admin', 'Basura', 'admin')"><span class="ficha"><img src="basura-icono.png" alt=""></span>Basura</button></div></div><div class="tarjeta oculto"><h2>Luz · CFE</h2><div id="admin-servicio-luz"></div></div><div class="tarjeta oculto"><h2>Agua</h2><div id="admin-servicio-agua"></div></div><div class="tarjeta oculto"><h2>Basura</h2><div id="admin-servicio-basura"></div></div><div class="tarjeta oculto"><div id="admin-cat-caseta"></div><h2>Caseta</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Bitácora de Caseta', 'admin')"><span class="ficha"><img src="caseta-bitacora.png" alt=""></span>Bitácora de Caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Lista de compras', 'admin')"><span class="ficha"><img src="caseta-inventario.png" alt=""></span>Lista de compras</button></div></div><div class="tarjeta oculto"><div id="admin-cat-proyectos"></div><h2>Proyectos y mejoras</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Proyectos', 'admin')"><span class="ficha"><img src="proyectos-icono.png" alt=""></span>Proyectos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Proveedores', 'admin')"><span class="ficha"><img src="proveedores-icono.png" alt=""></span>Proveedores</button><button type="button" onclick="abrirModulo_('vista-admin', 'Extraordinarios', 'admin')"><span class="ficha"><img src="extraordinarios-icono.png" alt=""></span>Extraordinarios</button></div></div><div class="tarjeta oculto"><div id="admin-cat-buzones"></div><h2>Buzones</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Buzones', 'admin')"><span class="ficha"><img src="buzon-icono.png" alt=""></span>Mensajes de las casas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Comentarios de caseta', 'admin')"><span class="ficha"><img src="caseta-comentarios.png" alt=""></span>Comentarios de caseta</button><button type="button" onclick="abrirModulo_('vista-admin', 'Reportes de cerco', 'admin')"><span class="ficha"><img src="cerco-icono.png" alt=""></span>Reportes de cerco</button><button type="button" onclick="abrirModulo_('vista-admin', 'Hallazgos', 'admin')"><span class="ficha"><img src="caseta-hallazgo.png" alt=""></span>Hallazgos</button><button type="button" onclick="abrirModulo_('vista-admin', 'Objetos perdidos', 'admin')"><span class="ficha"><img src="objetos-icono.png" alt=""></span>Objetos perdidos</button></div></div><div class="tarjeta oculto"><div id="admin-cat-documentos"></div><h2>Documentos</h2><div class="botones-privada"><button type="button" onclick="abrirModulo_('vista-admin', 'Facturas', 'admin')"><span class="ficha"><img src="facturas-icono.png" alt=""></span>Facturas</button><button type="button" onclick="abrirModulo_('vista-admin', 'Responsivas', 'admin')"><span class="ficha"><img src="accesos-icono.png" alt=""></span>Responsivas</button></div></div><div class="tarjeta oculto"><h2>Balance</h2><div id="admin-balance"></div></div><div class="tarjeta oculto"><h2>Responsivas</h2><div id="admin-responsivas"></div></div><div class="tarjeta sin-boton oculto">
 <h2 id="admin-ficha-titulo">Ficha de casa</h2>
 <div id="admin-ficha"><p class="chiquito">Elige una casa en Resumen Mensual o en Saldo por casa.</p></div>
 </div>
@@ -2587,8 +2728,9 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#admin-accesos')) return 'Registros de app';
   if (tarjeta.querySelector('#admin-proyectos')) return 'Proyectos';
   if (tarjeta.id === 'admin-extraordinarios') return 'Extraordinarios';
+  if (tarjeta.id === 'admin-nomina') return 'Nómina';
   if (tarjeta.id === 'admin-facturas') return 'Facturas';
-  if (tarjeta.querySelector('#ticket-foto')) return 'Tickets'; if (tarjeta.querySelector('#nomina-tipo')) return 'Nómina de José Manuel';
+  if (tarjeta.querySelector('#ticket-foto')) return 'Tickets';
   if (tarjeta.id === 'admin-mascotas' || tarjeta.querySelector('#admin-mascotas-lista')) return 'Mascotas';
   if (tarjeta.id === 'admin-objetos') return 'Objetos perdidos';
   if (tarjeta.id === 'admin-hallazgos') return 'Hallazgos';
@@ -3635,10 +3777,10 @@ function entrarCasetaTemporal_() {
 // abierto (p. ej. al cambiar de mes), se queda en el módulo.
 var ETIQUETAS_CUADRICULA_ = { 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería', 'Categoría Finanzas': 'Finanzas', 'Categoría Buzones': 'Buzones', 'Categoría Documentos': 'Documentos', 'Categoría Caseta': 'Caseta', 'Categoría Proyectos': 'Proyectos y mejoras' };
 var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Bitácora': 'caseta-bitacora.png', 'Mensajes': 'buzon-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Categoría Finanzas': 'pagos-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'facturas-icono.png' };
-var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Cartera por casa': 'cuenta-icono.png', 'Relación de pagos (detalle)': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina de José Manuel': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
+var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Cartera por casa': 'cuenta-icono.png', 'Relación de pagos': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
 var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
-var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos (detalle)': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina de José Manuel': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
+var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
   function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   var vista = document.getElementById(vistaId);
   if (!vista) return;
@@ -3721,6 +3863,7 @@ function cerrarModulo_(vistaId, clave) {
 }
 
 var pagosDelMes_ = {};
+var carteraDatos_ = null;
 var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
       function pintarServicios_() {
         var luz = document.getElementById('admin-servicio-luz'), agua = document.getElementById('admin-servicio-agua'), basura = document.getElementById('admin-servicio-basura');
@@ -3926,6 +4069,17 @@ function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-appri
 #visor-doc .visor-barra a{background:#fff;color:#22301f;text-decoration:none;font-weight:600}
 #visor-doc .visor-barra button{background:#b3392e;color:#fff;border:none;font-weight:700}
 #visor-doc iframe{flex:1;width:100%;border:none;background:#fff}
+#visor-doc img{flex:1;width:100%;min-height:0;object-fit:contain;background:#fff}
+.cuadro-reporte{background:#fdfdf8;color:#22301f;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.cuadro-reporte .cr-cabeza{background:#22301f;color:#fff;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.cuadro-reporte .cr-cabeza b{letter-spacing:2px;font-size:13px}
+.cuadro-reporte .cr-cabeza span{font-size:15px;font-weight:700}
+.cuadro-reporte h4{margin:12px 0 6px;color:#33523d}
+.cuadro-reporte .cr-fila{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed #c9cfc4}
+.cuadro-reporte .cr-balance{margin-top:12px;background:#e7f0e4;border-radius:10px;padding:10px 12px;font-size:16px;display:flex;justify-content:space-between}
+.cuadro-reporte .cr-nota{font-size:12px;color:#5a6b5a;margin:4px 0}
+.nota-horizontal{display:none}
+@media (orientation:portrait){.nota-horizontal{display:block;background:#fdf6d8;color:#5a4a12;border-radius:10px;padding:8px 10px;font-size:13px}}
 #visor-doc .visor-nota{color:#cfd8cc;font-size:12px;padding:6px 12px}
 </style>
 <div id="visor-doc" role="dialog" aria-modal="true">
@@ -3935,6 +4089,9 @@ function cerrarAcercaApprico_() { var ov = document.getElementById('acerca-appri
     <button type="button" onclick="cerrarVisor_()">✕ Cerrar</button>
   </div>
   <div class="visor-nota">Si el documento no se ve aquí, toca «Abrir en Drive».</div>
+  <div id="visor-estado" class="visor-nota" style="display:none"></div>
+  <img id="visor-img" alt="Documento" style="display:none">
+  <div id="visor-cuadro" style="display:none;overflow-y:auto;padding:12px"></div>
   <iframe id="visor-marco" title="Documento"></iframe>
 </div>
 <script>
@@ -3942,33 +4099,71 @@ function idDriveDe_(url) {
   var m = String(url || '').match(/\/file\/d\/([^/]+)/) || String(url || '').match(/[?&]id=([^&]+)/);
   return m ? m[1] : '';
 }
+var visorBlobUrl_ = null;
+function visorLimpiar_() {
+  if (visorBlobUrl_) { URL.revokeObjectURL(visorBlobUrl_); visorBlobUrl_ = null; }
+  var img = document.getElementById('visor-img');
+  if (img) { img.removeAttribute('src'); img.style.display = 'none'; }
+  var marco = document.getElementById('visor-marco');
+  if (marco) { marco.src = 'about:blank'; marco.style.display = ''; }
+  var vc = document.getElementById('visor-cuadro');
+  if (vc) { vc.style.display = 'none'; vc.innerHTML = ''; }
+  var ab = document.getElementById('visor-abrir');
+  if (ab) ab.style.display = '';
+  visorEstado_('');
+}
+function visorEstado_(txt) {
+  var est = document.getElementById('visor-estado');
+  if (est) { est.textContent = txt || ''; est.style.display = txt ? '' : 'none'; }
+}
+function blobDeBase64_(b64, mime) {
+  var bin = atob(b64);
+  var partes = [];
+  for (var i = 0; i < bin.length; i += 32768) {
+    var trozo = bin.slice(i, i + 32768);
+    var arr = new Uint8Array(trozo.length);
+    for (var j = 0; j < trozo.length; j++) arr[j] = trozo.charCodeAt(j);
+    partes.push(arr);
+  }
+  return new Blob(partes, { type: mime });
+}
 function verDocumento_(url, titulo) {
   var id = idDriveDe_(url);
-  var previa = id ? ('https://drive.google.com/file/d/' + id + '/preview') : url;
   var v = document.getElementById('visor-doc');
   document.getElementById('visor-titulo').textContent = titulo || 'Documento';
   document.getElementById('visor-abrir').href = url;
-  document.getElementById('visor-marco').src = previa;
+  visorLimpiar_();
   v.className = 'abierto';
   document.body.style.overflow = 'hidden';
-}
-function irADetalleSaldo_() {
-  var vista = document.getElementById('vista-casa');
-  if (!vista) return;
-  var destino = null;
-  var hs = vista.querySelectorAll('h3');
-  for (var i = 0; i < hs.length; i++) { if ((hs[i].textContent || '').indexOf('extraordinarios') >= 0) { destino = hs[i]; break; } }
-  if (!destino) for (var j = 0; j < hs.length; j++) { if ((hs[j].textContent || '').indexOf('Historial') >= 0) { destino = hs[j]; break; } }
-  if (destino) {
-    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    destino.classList.add('destello');
-    setTimeout(function () { destino.classList.remove('destello'); }, 2600);
-  }
+  if (!id) { document.getElementById('visor-marco').src = url; return; }
+  document.getElementById('visor-marco').style.display = 'none';
+  visorEstado_('Cargando documento…');
+  google.script.run.withSuccessHandler(function (r) {
+    if (!document.getElementById('visor-doc').classList.contains('abierto')) return;
+    if (!r || !r.base64) { visorEstado_('No se pudo cargar el documento aquí; toca «Abrir en Drive».'); return; }
+    var blob = blobDeBase64_(r.base64, r.mime);
+    visorBlobUrl_ = URL.createObjectURL(blob);
+    if ((r.mime || '').indexOf('image/') === 0) {
+      visorEstado_('');
+      var img = document.getElementById('visor-img');
+      img.src = visorBlobUrl_;
+      img.style.display = '';
+    } else if (r.mime === 'application/pdf') {
+      visorEstado_('');
+      var marco = document.getElementById('visor-marco');
+      marco.style.display = '';
+      marco.src = visorBlobUrl_;
+    } else {
+      visorEstado_('Este tipo de archivo no se puede mostrar aquí; toca «Abrir en Drive».');
+    }
+  }).withFailureHandler(function () {
+    visorEstado_('No se pudo cargar el documento aquí; toca «Abrir en Drive».');
+  }).documentoPortal(sesion.token, id);
 }
 function cerrarVisor_() {
   var v = document.getElementById('visor-doc');
   v.className = '';
-  document.getElementById('visor-marco').src = 'about:blank';
+  visorLimpiar_();
   document.body.style.overflow = '';
 }
 document.addEventListener('click', function (ev) {
@@ -4096,11 +4291,13 @@ function pintarCartera_() {
   var mes = inp ? inp.value : '';
   google.script.run.withSuccessHandler(function (d) {
     if (!d) { el.innerHTML = '<p class="chiquito">Sin datos.</p>'; return; }
+    carteraDatos_ = d;
     function filaC_(c) {
       return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td>'
         + '<td>' + dinero(c.cuotaMensual) + '</td><td>' + dinero(c.moratorios) + '</td><td>' + dinero(c.extraordinarias) + '</td><td>' + dinero(c.recargosExtra) + '</td><td><b>' + dinero(c.total) + '</b></td></tr>';
     }
     el.innerHTML = '<p class="chiquito">Cuánto debe cada casa al corte, desglosado por concepto. Toca el número de una casa para abrir su ficha. Vista solo de Administración: el detalle nominal de adeudos no se muestra a las casas (solo el reporte mensual los nombra).</p>'
+      + '<p class="nota-horizontal">📱 Este cuadro es ancho: gira el teléfono, en horizontal se aprecia mejor.</p><button type="button" class="btn-guardar" onclick="verCuadroCartera_()"><img src="cuenta-icono.png" alt="">Ver cuadro imagen</button><div style="height:10px"></div>'
       + '<label>Mes de corte</label><input id="cartera-mes" type="month" value="' + esc(d.mes) + '" onchange="pintarCartera_()">'
       + '<table class="tabla-cuenta"><tr class="tc-total"><td>Casa</td><td>Cuota mensual</td><td>Moratorios</td><td>Cuotas extraordinarias</td><td>Recargos s/ extraordinarias</td><td>Total</td></tr>'
       + d.casas.map(filaC_).join('')
@@ -4109,6 +4306,39 @@ function pintarCartera_() {
   }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la cartera.</p>'; }).carteraCasas(sesion.token, mes);
 }
 
+function verCuadroCartera_() {
+  var d = carteraDatos_;
+  if (!d) return;
+  var v = document.getElementById('visor-doc');
+  document.getElementById('visor-titulo').textContent = 'Cartera por casa';
+  var abrir = document.getElementById('visor-abrir');
+  if (abrir) abrir.style.display = 'none';
+  visorLimpiar_();
+  if (abrir) abrir.style.display = 'none';
+  var conDeuda = (d.casas || []).filter(function (c) { return (Number(c.total) || 0) > 0.005; });
+  conDeuda.sort(function (a, b) { return (Number(b.total) || 0) - (Number(a.total) || 0); });
+  var alCorriente = (d.casas || []).length - conDeuda.length;
+  var filas = conDeuda.map(function (c) {
+    var partes = [];
+    if (c.cuotaMensual) partes.push('Cuota ' + dinero(c.cuotaMensual));
+    if (c.moratorios) partes.push('Moratorios ' + dinero(c.moratorios));
+    if (c.extraordinarias) partes.push('Extraordinarias ' + dinero(c.extraordinarias));
+    if (c.recargosExtra) partes.push('Recargos ' + dinero(c.recargosExtra));
+    return '<div class="cr-fila"><span><b>Casa ' + esc(c.casa) + '</b><br><span class="cr-nota">' + esc(partes.join(' · ')) + '</span></span><b>' + dinero(c.total) + '</b></div>';
+  }).join('');
+  var hoy = new Date();
+  var fechaGen = hoy.getDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][hoy.getMonth()] + ' de ' + hoy.getFullYear();
+  var cuadro = document.getElementById('visor-cuadro');
+  cuadro.innerHTML = '<div class="cuadro-reporte">'
+    + '<div class="cr-cabeza"><b>VILLA ARICO</b><span>Cartera por casa · ' + esc(nombreMes(d.mes)) + '</span></div>'
+    + (filas || '<p class="cr-nota">Ninguna casa tiene adeudo al corte.</p>')
+    + '<div class="cr-balance"><span>Total de cartera</span><b>' + dinero(d.totalCartera) + '</b></div>'
+    + '<p class="cr-nota">' + conDeuda.length + ' casas con adeudo · ' + alCorriente + ' al corriente. Cuadro generado el ' + fechaGen + ' desde los datos del portal.</p>'
+    + '</div>';
+  cuadro.style.display = '';
+  v.className = 'abierto';
+  document.body.style.overflow = 'hidden';
+}
 function cargarRecargosExtraFicha_(f) {
   if (!f || !f.casa) return;
   google.script.run.withSuccessHandler(function (r) {

@@ -342,7 +342,7 @@
 .ps-reac{background:#fff!important;color:#7a4d00!important;border:1.5px solid #e3d9a8!important;font-weight:700;width:auto!important;padding:4px 10px!important;border-radius:999px;margin:2px 4px 2px 0}
 .ps-reac.yo{background:#f2b705!important;border-color:#f2b705!important}
 .rep-cifras{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-.rep-cifra{flex:1;min-width:104px;background:#eef6f0;border:1px solid #cfe3d4;border-radius:12px;padding:10px;text-align:center;font-size:13px}
+.rep-cifra{flex:1;min-width:104px;background:#eef6f0;border:1px solid #cfe3d4;border-radius:12px;padding:10px;text-align:center;font-size:13px;color:#33523d}
 .rep-cifra b{display:block;font-size:19px;color:#0d6e4f;margin-bottom:2px}
 </style>
 </head>
@@ -1447,7 +1447,7 @@ function pintarNomina_() {
     '<label>Concepto<input type="text" id="nomina-concepto" placeholder="Ej. Quincena 16–31 de diciembre"></label>' +
     '<label><span id="nomina-monto-label">Monto $</span><input type="number" id="nomina-monto" min="0" step="0.01" placeholder="0.00"></label>' +
     '<label>Notas (opcional)<input type="text" id="nomina-notas" placeholder="Ej. Recibo firmado"></label>' +
-    '<button type="button" onclick="registrarNominaFront(this)">Registrar movimiento</button>' +
+    '<button type="button" class="btn-guardar" onclick="registrarNominaFront(this)"><img src="guardar-icono.png" alt="">Registrar movimiento</button>' +
     '<div id="nomina-ok"></div>' +
     '<h4>Historial</h4><div id="nomina-lista"><p class="chiquito">Cargando…</p></div>';
   cargarNomina_();

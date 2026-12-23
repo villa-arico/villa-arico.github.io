@@ -1602,7 +1602,7 @@ function pintarRondaAdmin(d) {
       filtro.innerHTML = '<label>Año</label><select id="admin-anio-sel">' + anios.map(function (a) { return '<option value="' + a + '"' + (a === partes[0] ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select> <label>Mes</label><select id="admin-mes-sel">' + mesesDelAnio.map(function (m) { return '<option value="' + m + '"' + (m === partes[1] ? ' selected' : '') + '>' + nombres[Number(m) - 1] + '</option>'; }).join('') + '</select><div style=\"margin-top:12px\"><button type=\"button\" class=\"btn-guardar\" id=\"admin-filtro-btn\" onclick=\"aplicarFiltroMesAdmin_()\">↻ Actualizar</button> <span id=\"admin-filtro-estado\" class=\"chiquito\"></span></div>';
     }
     var tSaldo = tarjetaRonda_('vista-admin', 'admin-saldo-casa', 'Saldo por casa');
-    if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td>' + (c.saldo > 0 ? dinero(c.saldo) : 'Al corriente') + '</td></tr>'; }).join('') + '</table>'; }
+    if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td id="saldo-casa-\' + esc(c.casa) + \">…</td></tr>'; }).join('') + '</table>'; pintarSaldosAlCorte_((d.resumen || [])); }
   }
   pintarAdminEstados_(d);
   pintarAdminExtraordinarios_(d);
@@ -1611,6 +1611,19 @@ function pintarRondaAdmin(d) {
   pintarAdminObjetos_(d);
   pintarCasetaAdmin_();
   pintarSubidorTickets_(); pintarNomina_(); ajustarResumenMensual_(); pintarServicios_(); pintarBalance_(d); pintarResponsivas_(); pintarBaseCuota_(); pintarSaldos_(); pintarCartera_(); }
+function pintarSaldosAlCorte_(resumen) {
+  // «Saldo por casa» con el corte al mes corriente (Ronda 12): la tabla
+  // se pinta con «…» y esta llamada rellena cada saldo con el de la
+  // cadena cortada al mes en curso; si la llamada falla, se quedan los
+  // saldos del resumen de datosAdmin.
+  var respaldo = {};
+  (resumen || []).forEach(function (c) { respaldo[String(c.casa)] = c.saldo; });
+  function poner(casa, saldo) { var td = document.getElementById('saldo-casa-' + casa); if (td) td.textContent = (saldo > 0 ? dinero(saldo) : 'Al corriente'); }
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.saldos) { Object.keys(r.saldos).forEach(function (casa) { poner(casa, r.saldos[casa]); }); }
+    else { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }
+  }).withFailureHandler(function () { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }).saldosAlCorte(sesion.token);
+}
 function pintarAdminEstados_(d) {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos (detalle)');
   if (!t) return;

@@ -812,18 +812,27 @@ function claveContenedor_(c) {
   var sec = c.closest('[id]');
   return 'cont:' + (sec ? sec.id : 'x');
 }
+var aplicandoOrden_ = false;
 function aplicarOrdenBotones_() {
-  document.querySelectorAll('.botones-privada').forEach(function (c) {
-    var orden = ordenBotones_[claveContenedor_(c)];
-    if (!orden || !orden.length) return;
-    var botones = Array.prototype.slice.call(c.children);
-    botones.sort(function (a, b) {
-      var ia = orden.indexOf(claveBoton_(a)), ib = orden.indexOf(claveBoton_(b));
-      if (ia < 0) ia = 999; if (ib < 0) ib = 999;
-      return ia - ib;
+  if (aplicandoOrden_) return;
+  aplicandoOrden_ = true;
+  try {
+    document.querySelectorAll('.botones-privada').forEach(function (c) {
+      var orden = ordenBotones_[claveContenedor_(c)];
+      if (!orden || !orden.length) return;
+      var botones = Array.prototype.slice.call(c.children);
+      botones.sort(function (a, b) {
+        var ia = orden.indexOf(claveBoton_(a)), ib = orden.indexOf(claveBoton_(b));
+        if (ia < 0) ia = 999; if (ib < 0) ib = 999;
+        return ia - ib;
+      });
+      var actual = Array.prototype.map.call(c.children, claveBoton_);
+      var nuevoOrden = botones.map(claveBoton_);
+      var igual = actual.length === nuevoOrden.length && actual.every(function (v, i) { return v === nuevoOrden[i]; });
+      if (igual) return;
+      botones.forEach(function (b) { c.appendChild(b); });
     });
-    botones.forEach(function (b) { c.appendChild(b); });
-  });
+  } finally { aplicandoOrden_ = false; }
 }
 function guardarOrdenBotones_(c) {
   ordenBotones_[claveContenedor_(c)] = Array.prototype.map.call(c.children, claveBoton_);

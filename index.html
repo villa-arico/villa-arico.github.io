@@ -460,7 +460,7 @@
 function pintarRubrosExtra_() {
   var el = document.getElementById('rubros-extra-admin');
   if (!el) return;
-  apprico.rubrosExtraLista(sesion_.token).then(function (r) {
+  apprico.rubrosExtraLista(sesion.token).then(function (r) {
     if (!r || !r.ok) { el.innerHTML = '<p class="chiquito">No se pudieron cargar los rubros adicionales.</p>'; return; }
     var lista = r.data || [];
     var filas = lista.map(function (x) {
@@ -487,7 +487,7 @@ function agregarRubroExtra_() {
   if (!monto || monto <= 0) { msg.textContent = 'El monto por casa debe ser mayor a cero.'; return; }
   if (!desde) { msg.textContent = 'Elige a partir de qué mes aplica.'; return; }
   msg.textContent = 'Dando de alta…';
-  apprico.agregarRubroExtra(sesion_.token, JSON.stringify({ nombre: nombre, montoPorCasa: monto, desde: desde })).then(function (r) {
+  apprico.agregarRubroExtra(sesion.token, JSON.stringify({ nombre: nombre, montoPorCasa: monto, desde: desde })).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo dar de alta el rubro.'; return; }
     msg.textContent = 'Rubro dado de alta. Ya forma parte de la cuota desde ' + nombreMes(desde) + '.';
@@ -499,7 +499,7 @@ function terminarRubroExtra_(nombre) {
   var hasta = prompt('¿Cuál es el ÚLTIMO mes en que «' + nombre + '» forma parte de la cuota? (AAAA-MM)');
   if (!hasta) return;
   if (!/^\d{4}-\d{2}$/.test(hasta)) { alert('Escribe el mes como AAAA-MM, por ejemplo 2027-06.'); return; }
-  apprico.terminarRubroExtra(sesion_.token, JSON.stringify({ nombre: nombre, hasta: hasta })).then(function (r) {
+  apprico.terminarRubroExtra(sesion.token, JSON.stringify({ nombre: nombre, hasta: hasta })).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo terminar el rubro.'); return; }
     pintarBaseCuota_();
@@ -513,12 +513,29 @@ function terminarRubroExtra_(nombre) {
 // viven en la hoja Proyectos con su bandera; el front los separa de los
 // proyectos de obra con el mapa de clasesProyectos.
 
+// Adaptador de transporte para los módulos nuevos (Rondas 17, 19 y 20):
+// expone las llamadas con la forma apprico.fn(...).then(r => r.data),
+// apoyándose en el transporte real del portal (google.script.run).
+var apprico = new Proxy({}, {
+  get: function (t, fn) {
+    return function () {
+      var args = Array.prototype.slice.call(arguments);
+      return new Promise(function (resolve, reject) {
+        var r = google.script.run
+          .withSuccessHandler(function (d) { resolve({ ok: true, data: d }); })
+          .withFailureHandler(function (e) { reject({ ok: false, error: (e && e.message) || 'Error de la API' }); });
+        r[fn].apply(r, args);
+      });
+    };
+  }
+});
+
 var clasesProyectos_ = null; // id -> 1 si es pago extraordinario
 var pagosExtraCasa_ = [];
 
 function cargarClasesProyectos_(seguir) {
   if (clasesProyectos_) { seguir(); return; }
-  apprico.clasesProyectos(sesion_.token).then(function (r) {
+  apprico.clasesProyectos(sesion.token).then(function (r) {
     clasesProyectos_ = {};
     ((r && r.data) || []).forEach(function (c) { clasesProyectos_[c.id] = c.pago; });
     // Si Proyectos ya se pintó sin el mapa, se repinta ya separado.
@@ -616,7 +633,7 @@ function pintarPagosExtra_(lista) {
 function cargarPagosExtra_() {
   var el = document.getElementById('admin-pagos-extra-lista');
   if (el) el.innerHTML = '<p class="chiquito">Cargando pagos extraordinarios…</p>';
-  apprico.pagosExtraordinarios(sesion_.token).then(function (r) {
+  apprico.pagosExtraordinarios(sesion.token).then(function (r) {
     if (!r || !r.ok) { if (el) el.innerHTML = '<p class="error">' + esc((r && r.error) || 'No se pudieron cargar los pagos extraordinarios.') + '</p>'; return; }
     pintarPagosExtra_(r.data || []);
   }).catch(function () { if (el) el.innerHTML = '<p class="error">No se pudieron cargar los pagos extraordinarios.</p>'; });
@@ -634,7 +651,7 @@ function crearPagoExtra_() {
   if (!monto || monto <= 0) { msg.textContent = 'Escribe el monto total del pago.'; return; }
   if (!mesCargo) { msg.textContent = 'Elige el mes en que se cargaría a la mensualidad.'; return; }
   msg.textContent = 'Creando…';
-  apprico.crearPagoExtraordinario(sesion_.token, JSON.stringify({ titulo: titulo, descripcion: descripcion, minimo: minimo || 17, montoTotal: monto, beneficiario: beneficiario, mesCargo: mesCargo })).then(function (r) {
+  apprico.crearPagoExtraordinario(sesion.token, JSON.stringify({ titulo: titulo, descripcion: descripcion, minimo: minimo || 17, montoTotal: monto, beneficiario: beneficiario, mesCargo: mesCargo })).then(function (r) {
     if (!r || !r.ok || !r.data || !r.data.ok) { msg.textContent = (r && r.data && r.data.error) || (r && r.error) || 'No se pudo crear el pago.'; return; }
     msg.textContent = 'Pago creado y en votación. Las casas ya pueden votar.';
     document.getElementById('pe-nuevo-titulo').value = '';
@@ -648,7 +665,7 @@ function crearPagoExtra_() {
 
 function cerrarPagoExtra_(id) {
   if (!confirm('¿Cerrar la votación de este pago? Con el mínimo de síes y mayoría de sí, el pago se aprueba y la fuente ganadora manda.')) return;
-  apprico.cerrarPagoExtraordinario(sesion_.token, id).then(function (r) {
+  apprico.cerrarPagoExtraordinario(sesion.token, id).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo cerrar la votación.'); return; }
     if (d.aprobado) alert('Pago aprobado. Fuente: ' + fuenteTexto_(d.fuente) + (d.fuente === 'mensualidad' ? '. Se cargó a las 22 casas en su mes de cargo.' : '. No se carga nada a las casas.'));
@@ -664,7 +681,7 @@ function registrarPagoExtra_(id) {
   if (!fecha) { alert('Elige la fecha del pago.'); return; }
   var datos = { fecha: fecha, canal: canal };
   if (canal === 'nomina') {
-    apprico.empleadosNomina(sesion_.token).then(function (r) {
+    apprico.empleadosNomina(sesion.token).then(function (r) {
       var emps = (r && r.data && r.data.empleados) || [];
       datos.empleadoId = emps.length ? emps[0].id : 0;
       registrarPagoExtraEnviar_(id, datos);
@@ -675,7 +692,7 @@ function registrarPagoExtra_(id) {
 }
 
 function registrarPagoExtraEnviar_(id, datos) {
-  apprico.registrarPagoExtraordinario(sesion_.token, id, JSON.stringify(datos)).then(function (r) {
+  apprico.registrarPagoExtraordinario(sesion.token, id, JSON.stringify(datos)).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo registrar el pago.'); return; }
     alert('Pago registrado. Ya aparece en la Relación de pagos.');
@@ -688,7 +705,7 @@ function registrarPagoExtraEnviar_(id, datos) {
 function pintarPagosExtraCasa_() {
   var cont = document.getElementById('casa-pagos-extra');
   if (!cont) return;
-  apprico.pagosExtraordinariosCasa(sesion_.token).then(function (r) {
+  apprico.pagosExtraordinariosCasa(sesion.token).then(function (r) {
     if (!r || !r.ok) { cont.innerHTML = ''; return; }
     pagosExtraCasa_ = r.data || [];
     if (!pagosExtraCasa_.length) { cont.innerHTML = ''; return; }
@@ -716,7 +733,7 @@ function votarPagoExtra_(id) {
   var fu = document.getElementById('pe-voto-fu-' + id).value;
   var msg = document.getElementById('pe-voto-msg-' + id);
   msg.textContent = 'Guardando…';
-  apprico.votarPagoExtraordinario(sesion_.token, id, JSON.stringify({ aprobacion: ap, fuente: fu })).then(function (r) {
+  apprico.votarPagoExtraordinario(sesion.token, id, JSON.stringify({ aprobacion: ap, fuente: fu })).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || 'No se pudo guardar el voto.'; return; }
     msg.textContent = 'Voto guardado.';
@@ -738,7 +755,7 @@ function generarReporteMensual_() {
   var marco = document.getElementById('rm-marco');
   if (!mes) { msg.textContent = 'Elige el mes del reporte.'; return; }
   msg.textContent = 'Generando…';
-  apprico.reporteMensualHtml(sesion_.token, mes).then(function (r) {
+  apprico.reporteMensualHtml(sesion.token, mes).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo generar el reporte.'; return; }
     msg.textContent = 'Reporte generado. Revísalo y descárgalo en PDF para compartirlo.';
@@ -753,7 +770,7 @@ function descargarReporteMensual_() {
   var msg = document.getElementById('rm-msg');
   if (!mes) { msg.textContent = 'Elige el mes del reporte.'; return; }
   msg.textContent = 'Preparando el PDF…';
-  apprico.reporteMensualPdf(sesion_.token, mes).then(function (r) {
+  apprico.reporteMensualPdf(sesion.token, mes).then(function (r) {
     var d = (r && r.data) || {};
     if (!r || !r.ok || !d.ok || !d.base64) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo preparar el PDF.'; return; }
     var bin = atob(d.base64);
@@ -4241,7 +4258,7 @@ var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': '
 var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Cartera por casa': 'cuenta-icono.png', 'Relación de pagos': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
 var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
-var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
+var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos': 1, 'Pagos extraordinarios': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
   function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   var vista = document.getElementById(vistaId);
   if (!vista) return;

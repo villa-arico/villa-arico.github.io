@@ -2479,7 +2479,7 @@ function pintarAccesos(accesos) {
   var html = '<p><b>Aperturas:</b> ' + esc(accesos.aperturas) + ' · <b>Entradas:</b> ' + esc(accesos.entradas) + ' · <b>Casas sin entrar:</b> ' + esc(accesos.casasSinEntrar) + '</p>';
   var porCasa = accesos.porCasa || {};
   var casas = Object.keys(porCasa).sort();
-  if (casas.length) html += casas.map(function (c) { return '<div class="fila"><b>Casa ' + esc(c) + '</b> — ' + esc(porCasa[c]) + ' entradas</div>'; }).join('');
+  if (casas.length) html += casas.map(function (c) { return '<div class="fila"><b>Casa ' + esc(c) + '</b> — ' + esc((porCasa[c] && typeof porCasa[c] === 'object') ? (porCasa[c].veces + (porCasa[c].ultimo ? ' · último: ' + porCasa[c].ultimo : '')) : porCasa[c]) + ' entradas</div>'; }).join('');
   el.innerHTML = html;
 }
 

@@ -265,6 +265,13 @@
 .publicas-botones { display: flex; gap: 10px; margin-bottom: 14px; }
 .publicas-botones > div { flex: 1; }
 .publicas-botones button { flex: 1; width: 100%; }
+
+.fila-total td{font-weight:700;border-top:2px solid #1d3b2a;background:#eef4ee}
+.modo-mover .botones-privada button{animation:temblor .22s ease-in-out infinite alternate;touch-action:none}
+@keyframes temblor{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
+.boton-arrastrando{opacity:.75;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5;position:relative}
+#barra-mover{position:fixed;left:0;right:0;bottom:0;background:#1d3b2a;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:999;font-size:13px}
+#barra-mover button{background:#fff;color:#1d3b2a;border:none;border-radius:6px;padding:6px 10px;font-weight:600}
 </style>
                                                                                                                                                                                                                                                                                                                                                                                                                                               
 <style>
@@ -447,6 +454,444 @@
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          </div>
 </div>
 
+<script>
+// Ronda 19 (front): gestión de rubros adicionales en «Base de la cuota».
+
+function pintarRubrosExtra_() {
+  var el = document.getElementById('rubros-extra-admin');
+  if (!el) return;
+  apprico.rubrosExtraLista(sesion_.token).then(function (r) {
+    if (!r || !r.ok) { el.innerHTML = '<p class="chiquito">No se pudieron cargar los rubros adicionales.</p>'; return; }
+    var lista = r.data || [];
+    var filas = lista.map(function (x) {
+      var vigencia = 'desde ' + esc(nombreMes(x.desde)) + (x.hasta ? ' hasta ' + esc(nombreMes(x.hasta)) : ' · vigente');
+      var boton = x.hasta ? '' : ' <button type="button" class="btn-guardar" onclick="terminarRubroExtra_(\'' + esc(x.nombre).replace(/'/g, "\\'") + '\')">Terminar</button>';
+      return '<div class="fila-desg"><span>' + esc(x.nombre) + ' <span class="chiquito">(' + vigencia + ')</span></span><span><b>' + dinero(x.montoPorCasa) + '</b> por casa' + boton + '</span></div>';
+    }).join('');
+    el.innerHTML = '<h3 style="color:#fff">Rubros adicionales</h3>'
+      + '<p class="chiquito">Rubros que no forman parte de la base original: al dar de alta uno, entra a la «Base de la cuota» y al «Así se integra tu mensualidad» de las casas desde el mes que indiques, y la cuota total ya lo incluye.</p>'
+      + (filas || '<p class="chiquito">Todavía no hay rubros adicionales.</p>')
+      + '<label>Nombre del rubro nuevo</label><input id="rubro-nombre" type="text" placeholder="Ej. Fumigación">'
+      + '<label>Monto por casa</label><input id="rubro-monto" type="number" step="any">'
+      + '<label>A partir de qué mes aplica</label><input id="rubro-desde" type="month">'
+      + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="agregarRubroExtra_()">Dar de alta el rubro</button><div id="rubro-msg" class="bien"></div>';
+  }).catch(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los rubros adicionales.</p>'; });
+}
+
+function agregarRubroExtra_() {
+  var nombre = document.getElementById('rubro-nombre').value.trim();
+  var monto = parseFloat(document.getElementById('rubro-monto').value);
+  var desde = document.getElementById('rubro-desde').value;
+  var msg = document.getElementById('rubro-msg');
+  if (!nombre) { msg.textContent = 'Escribe el nombre del rubro.'; return; }
+  if (!monto || monto <= 0) { msg.textContent = 'El monto por casa debe ser mayor a cero.'; return; }
+  if (!desde) { msg.textContent = 'Elige a partir de qué mes aplica.'; return; }
+  msg.textContent = 'Dando de alta…';
+  apprico.agregarRubroExtra(sesion_.token, JSON.stringify({ nombre: nombre, montoPorCasa: monto, desde: desde })).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo dar de alta el rubro.'; return; }
+    msg.textContent = 'Rubro dado de alta. Ya forma parte de la cuota desde ' + nombreMes(desde) + '.';
+    pintarBaseCuota_();
+  }).catch(function () { msg.textContent = 'No se pudo dar de alta el rubro.'; });
+}
+
+function terminarRubroExtra_(nombre) {
+  var hasta = prompt('¿Cuál es el ÚLTIMO mes en que «' + nombre + '» forma parte de la cuota? (AAAA-MM)');
+  if (!hasta) return;
+  if (!/^\d{4}-\d{2}$/.test(hasta)) { alert('Escribe el mes como AAAA-MM, por ejemplo 2027-06.'); return; }
+  apprico.terminarRubroExtra(sesion_.token, JSON.stringify({ nombre: nombre, hasta: hasta })).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo terminar el rubro.'); return; }
+    pintarBaseCuota_();
+  }).catch(function () { alert('No se pudo terminar el rubro.'); });
+}
+
+</script>
+<script>
+// Ronda 17 (front): «Pagos extraordinarios» — módulo de Egresos (admin)
+// y sección de votación en la vista de casas. Los pagos extraordinarios
+// viven en la hoja Proyectos con su bandera; el front los separa de los
+// proyectos de obra con el mapa de clasesProyectos.
+
+var clasesProyectos_ = null; // id -> 1 si es pago extraordinario
+var pagosExtraCasa_ = [];
+
+function cargarClasesProyectos_(seguir) {
+  if (clasesProyectos_) { seguir(); return; }
+  apprico.clasesProyectos(sesion_.token).then(function (r) {
+    clasesProyectos_ = {};
+    ((r && r.data) || []).forEach(function (c) { clasesProyectos_[c.id] = c.pago; });
+    // Si Proyectos ya se pintó sin el mapa, se repinta ya separado.
+    if (typeof adminProyectos_ !== 'undefined' && adminProyectos_ && adminProyectos_.length) pintarProyectosAdmin(adminProyectos_);
+    if (typeof proyectosCasa_ !== 'undefined' && proyectosCasa_ && proyectosCasa_.length) pintarProyectosCasa(proyectosCasa_);
+    seguir();
+  }).catch(function () { clasesProyectos_ = {}; seguir(); });
+}
+
+// Crea la tarjeta del módulo en Egresos y su botón en la categoría.
+function pintarPagosExtraAdmin_() {
+  var t = tarjetaRonda_('vista-admin', 'admin-pagos-extra', 'Pagos extraordinarios');
+  if (t) {
+    var c = t.querySelector('.ronda-cuerpo');
+    if (c && !document.getElementById('admin-pagos-extra-lista')) {
+      c.innerHTML = '<div id="admin-pagos-extra-lista"><p class="chiquito">Cargando pagos extraordinarios…</p></div>'
+        + '<h4>Dar de alta un pago extraordinario</h4>'
+        + '<label>Nombre del pago</label><input id="pe-nuevo-titulo" type="text" placeholder="Ej. Bono de fin de año">'
+        + '<label>Descripción (opcional)</label><input id="pe-nuevo-desc" type="text">'
+        + '<label>Monto total del pago</label><input id="pe-nuevo-monto" type="number" step="any">'
+        + '<label>Casas mínimas que deben aprobar</label><input id="pe-nuevo-minimo" type="number" value="17">'
+        + '<label>Si se carga a la mensualidad, ¿en qué mes?</label><input id="pe-nuevo-mes" type="month">'
+        + '<label>¿Para quién es el pago? (opcional)</label><input id="pe-nuevo-benef" type="text">'
+        + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="crearPagoExtra_()">Crear y abrir votación</button><div id="pe-nuevo-msg" class="bien"></div>';
+    }
+    cargarPagosExtra_();
+  }
+  var ancla = document.getElementById('admin-cat-egresos');
+  if (ancla && !document.getElementById('btn-pagos-extra')) {
+    var tarjeta = ancla.closest('.tarjeta');
+    var cont = tarjeta ? tarjeta.querySelector('.botones-privada') : null;
+    if (cont) {
+      var b = document.createElement('button');
+      b.id = 'btn-pagos-extra';
+      b.type = 'button';
+      b.textContent = 'Pagos extraordinarios';
+      b.setAttribute('onclick', "abrirModulo_('Pagos extraordinarios')");
+      cont.appendChild(b);
+    }
+  }
+}
+
+function esPagoExtraFront_(id) { return !!(clasesProyectos_ && clasesProyectos_[id]); }
+
+function estadoPagoTexto_(p) {
+  var e = String(p.estado || '');
+  if (e === 'proximo') return 'En preparación';
+  if (e === 'votacion') return 'En votación';
+  if (e === 'aprobado') return 'Aprobado';
+  if (e === 'rechazado') return 'No aprobado';
+  if (e === 'terminado') return 'Terminado';
+  return e;
+}
+
+function fuenteTexto_(f) {
+  if (f === 'fondo') return 'Se toma del fondo';
+  if (f === 'mensualidad') return 'Cargado a la mensualidad';
+  return '';
+}
+
+// ---------- Administración ----------
+
+function hoyTexto_() { var h = new Date(); return h.getFullYear() + '-' + ('0' + (h.getMonth() + 1)).slice(-2) + '-' + ('0' + h.getDate()).slice(-2); }
+
+function pintarPagosExtra_(lista) {
+  var el = document.getElementById('admin-pagos-extra-lista');
+  if (!el) return;
+  if (!lista || !lista.length) {
+    el.innerHTML = '<p class="chiquito">Todavía no hay pagos extraordinarios. El bono de bienvenida de José Manuel aparecerá aquí al migrarse.</p>';
+    return;
+  }
+  el.innerHTML = lista.slice().reverse().map(function (p) {
+    var lineas = [];
+    lineas.push('<div class="fila"><b>' + esc(p.titulo) + '</b> <span class="etiqueta">' + esc(estadoPagoTexto_(p)) + '</span>');
+    lineas.push('<br><span class="chiquito">Monto total: <b>' + dinero(p.montoTotal) + '</b>');
+    if (p.montoPorCasa) lineas.push(' · Por casa: ' + dinero(p.montoPorCasa));
+    if (p.beneficiario) lineas.push(' · Para: ' + esc(p.beneficiario));
+    lineas.push('</span>');
+    lineas.push('<br><span class="chiquito">Votos: ' + p.si + ' sí · ' + p.no + ' no (mínimo ' + esc(p.minimo) + ' síes)');
+    if (p.estado === 'votacion') lineas.push(' · Fuente hasta ahora: fondo ' + p.fuenteFondo + ' · mensualidad ' + p.fuenteMensualidad);
+    lineas.push('</span>');
+    if (p.fuente) lineas.push('<br><span class="chiquito">Fuente: <b>' + esc(fuenteTexto_(p.fuente)) + '</b>' + (p.fuente === 'mensualidad' && p.mesCargo ? ' · Mes de cargo: ' + esc(nombreMes(p.mesCargo)) : '') + '</span>');
+    if (p.estadoPago === 'pagado') lineas.push('<br><span class="chiquito">Pagado el ' + esc(formatoFechaAmigable_(p.fechaPago)) + '.</span>');
+    if (p.estado === 'votacion') lineas.push('<br><button class="btn-guardar" onclick="cerrarPagoExtra_(' + p.id + ')">Cerrar votación</button>');
+    if (p.estado === 'aprobado' && p.estadoPago !== 'pagado') {
+      lineas.push('<br><label>Fecha del pago</label><input type="date" id="pe-fecha-' + p.id + '" value="' + hoyTexto_() + '">');
+      if (p.fuente === 'mensualidad') lineas.push('<label>¿A quién se le paga?</label><select id="pe-canal-' + p.id + '"><option value="ticket">A un proveedor</option><option value="nomina">A un empleado (nómina)</option></select>');
+      lineas.push('<br><button class="btn-guardar" onclick="registrarPagoExtra_(' + p.id + ')">Registrar pago hecho</button>');
+    }
+    lineas.push('</div>');
+    return lineas.join('');
+  }).join('');
+}
+
+function cargarPagosExtra_() {
+  var el = document.getElementById('admin-pagos-extra-lista');
+  if (el) el.innerHTML = '<p class="chiquito">Cargando pagos extraordinarios…</p>';
+  apprico.pagosExtraordinarios(sesion_.token).then(function (r) {
+    if (!r || !r.ok) { if (el) el.innerHTML = '<p class="error">' + esc((r && r.error) || 'No se pudieron cargar los pagos extraordinarios.') + '</p>'; return; }
+    pintarPagosExtra_(r.data || []);
+  }).catch(function () { if (el) el.innerHTML = '<p class="error">No se pudieron cargar los pagos extraordinarios.</p>'; });
+}
+
+function crearPagoExtra_() {
+  var titulo = document.getElementById('pe-nuevo-titulo').value.trim();
+  var descripcion = document.getElementById('pe-nuevo-desc').value.trim();
+  var monto = parseFloat(document.getElementById('pe-nuevo-monto').value);
+  var minimo = parseInt(document.getElementById('pe-nuevo-minimo').value, 10);
+  var mesCargo = document.getElementById('pe-nuevo-mes').value;
+  var beneficiario = document.getElementById('pe-nuevo-benef').value.trim();
+  var msg = document.getElementById('pe-nuevo-msg');
+  if (!titulo) { msg.textContent = 'Escribe el nombre del pago.'; return; }
+  if (!monto || monto <= 0) { msg.textContent = 'Escribe el monto total del pago.'; return; }
+  if (!mesCargo) { msg.textContent = 'Elige el mes en que se cargaría a la mensualidad.'; return; }
+  msg.textContent = 'Creando…';
+  apprico.crearPagoExtraordinario(sesion_.token, JSON.stringify({ titulo: titulo, descripcion: descripcion, minimo: minimo || 17, montoTotal: monto, beneficiario: beneficiario, mesCargo: mesCargo })).then(function (r) {
+    if (!r || !r.ok || !r.data || !r.data.ok) { msg.textContent = (r && r.data && r.data.error) || (r && r.error) || 'No se pudo crear el pago.'; return; }
+    msg.textContent = 'Pago creado y en votación. Las casas ya pueden votar.';
+    document.getElementById('pe-nuevo-titulo').value = '';
+    document.getElementById('pe-nuevo-desc').value = '';
+    document.getElementById('pe-nuevo-monto').value = '';
+    document.getElementById('pe-nuevo-benef').value = '';
+    clasesProyectos_ = null;
+    cargarClasesProyectos_(function () { cargarPagosExtra_(); });
+  }).catch(function () { msg.textContent = 'No se pudo crear el pago.'; });
+}
+
+function cerrarPagoExtra_(id) {
+  if (!confirm('¿Cerrar la votación de este pago? Con el mínimo de síes y mayoría de sí, el pago se aprueba y la fuente ganadora manda.')) return;
+  apprico.cerrarPagoExtraordinario(sesion_.token, id).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo cerrar la votación.'); return; }
+    if (d.aprobado) alert('Pago aprobado. Fuente: ' + fuenteTexto_(d.fuente) + (d.fuente === 'mensualidad' ? '. Se cargó a las 22 casas en su mes de cargo.' : '. No se carga nada a las casas.'));
+    else alert('El pago no alcanzó la aprobación (' + d.si + ' sí · ' + d.no + ' no). Queda como no aprobado.');
+    cargarPagosExtra_();
+  }).catch(function () { alert('No se pudo cerrar la votación.'); });
+}
+
+function registrarPagoExtra_(id) {
+  var fecha = document.getElementById('pe-fecha-' + id).value;
+  var sel = document.getElementById('pe-canal-' + id);
+  var canal = sel ? sel.value : '';
+  if (!fecha) { alert('Elige la fecha del pago.'); return; }
+  var datos = { fecha: fecha, canal: canal };
+  if (canal === 'nomina') {
+    apprico.empleadosNomina(sesion_.token).then(function (r) {
+      var emps = (r && r.data && r.data.empleados) || [];
+      datos.empleadoId = emps.length ? emps[0].id : 0;
+      registrarPagoExtraEnviar_(id, datos);
+    }).catch(function () { alert('No se pudo cargar la lista de empleados.'); });
+    return;
+  }
+  registrarPagoExtraEnviar_(id, datos);
+}
+
+function registrarPagoExtraEnviar_(id, datos) {
+  apprico.registrarPagoExtraordinario(sesion_.token, id, JSON.stringify(datos)).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { alert((d && d.error) || (r && r.error) || 'No se pudo registrar el pago.'); return; }
+    alert('Pago registrado. Ya aparece en la Relación de pagos.');
+    cargarPagosExtra_();
+  }).catch(function () { alert('No se pudo registrar el pago.'); });
+}
+
+// ---------- Casas ----------
+
+function pintarPagosExtraCasa_() {
+  var cont = document.getElementById('casa-pagos-extra');
+  if (!cont) return;
+  apprico.pagosExtraordinariosCasa(sesion_.token).then(function (r) {
+    if (!r || !r.ok) { cont.innerHTML = ''; return; }
+    pagosExtraCasa_ = r.data || [];
+    if (!pagosExtraCasa_.length) { cont.innerHTML = ''; return; }
+    cont.innerHTML = '<h4>Pagos extraordinarios</h4>' + pagosExtraCasa_.map(function (p) {
+      var mi = p.miVoto || {};
+      var h = '<div class="fila"><b>' + esc(p.titulo) + '</b> <span class="etiqueta">' + esc(estadoPagoTexto_(p)) + '</span>';
+      if (p.descripcion) h += '<br><span class="chiquito">' + esc(p.descripcion) + '</span>';
+      h += '<br><span class="chiquito">Monto total: <b>' + dinero(p.montoTotal) + '</b> · Por casa: ' + dinero(p.montoPorCasa) + (p.beneficiario ? ' · Para: ' + esc(p.beneficiario) : '') + '</span>';
+      h += '<br><span class="chiquito">Votos: ' + p.si + ' sí · ' + p.no + ' no</span>';
+      if (p.estado === 'votacion') {
+        h += '<br><label>¿Apruebas este pago?</label><select id="pe-voto-ap-' + p.id + '"><option value="si"' + (mi.aprobacion === 'si' ? ' selected' : '') + '>Sí</option><option value="no"' + (mi.aprobacion === 'no' ? ' selected' : '') + '>No</option></select>';
+        h += '<label>Si se aprueba, ¿de dónde sale el dinero?</label><select id="pe-voto-fu-' + p.id + '"><option value="mensualidad"' + (mi.fuente === 'mensualidad' ? ' selected' : '') + '>Se carga a la mensualidad (aparece en mi próximo pago)</option><option value="fondo"' + (mi.fuente === 'fondo' ? ' selected' : '') + '>Se toma del fondo de la privada</option></select>';
+        h += '<br><button class="btn-guardar" onclick="votarPagoExtra_(' + p.id + ')">Guardar mi voto</button> <span class="chiquito" id="pe-voto-msg-' + p.id + '"></span>';
+      } else if (p.fuente) {
+        h += '<br><span class="chiquito">Fuente decidida: <b>' + esc(fuenteTexto_(p.fuente)) + '</b></span>';
+      }
+      if (p.estadoPago === 'pagado') h += '<br><span class="chiquito">Pagado el ' + esc(formatoFechaAmigable_(p.fechaPago)) + '.</span>';
+      return h + '</div>';
+    }).join('');
+  }).catch(function () { cont.innerHTML = ''; });
+}
+
+function votarPagoExtra_(id) {
+  var ap = document.getElementById('pe-voto-ap-' + id).value;
+  var fu = document.getElementById('pe-voto-fu-' + id).value;
+  var msg = document.getElementById('pe-voto-msg-' + id);
+  msg.textContent = 'Guardando…';
+  apprico.votarPagoExtraordinario(sesion_.token, id, JSON.stringify({ aprobacion: ap, fuente: fu })).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || 'No se pudo guardar el voto.'; return; }
+    msg.textContent = 'Voto guardado.';
+    pintarPagosExtraCasa_();
+  }).catch(function () { msg.textContent = 'No se pudo guardar el voto.'; });
+}
+
+</script>
+<script>
+// Ronda 20 (front): «Reporte mensual» en Finanzas — el resumen del
+// periodo estilo NDOMI, generado por la administración y descargable
+// en PDF para compartir por WhatsApp.
+
+function pintarReporteMensualAdmin_() { /* El Reporte mensual vive dentro de Balance (pintarBalance_). */ }
+
+function generarReporteMensual_() {
+  var mes = document.getElementById('rm-mes').value;
+  var msg = document.getElementById('rm-msg');
+  var marco = document.getElementById('rm-marco');
+  if (!mes) { msg.textContent = 'Elige el mes del reporte.'; return; }
+  msg.textContent = 'Generando…';
+  apprico.reporteMensualHtml(sesion_.token, mes).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo generar el reporte.'; return; }
+    msg.textContent = 'Reporte generado. Revísalo y descárgalo en PDF para compartirlo.';
+    marco.innerHTML = '<iframe id="rm-iframe" style="width:100%;height:980px;border:1px solid #ccc;border-radius:8px;background:#fff"></iframe>';
+    var ifr = document.getElementById('rm-iframe');
+    ifr.srcdoc = d.html;
+  }).catch(function () { msg.textContent = 'No se pudo generar el reporte.'; });
+}
+
+function descargarReporteMensual_() {
+  var mes = document.getElementById('rm-mes').value;
+  var msg = document.getElementById('rm-msg');
+  if (!mes) { msg.textContent = 'Elige el mes del reporte.'; return; }
+  msg.textContent = 'Preparando el PDF…';
+  apprico.reporteMensualPdf(sesion_.token, mes).then(function (r) {
+    var d = (r && r.data) || {};
+    if (!r || !r.ok || !d.ok || !d.base64) { msg.textContent = (d && d.error) || (r && r.error) || 'No se pudo preparar el PDF.'; return; }
+    var bin = atob(d.base64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var blob = new Blob([bytes], { type: 'application/pdf' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = d.nombre || 'resumen-mensual.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    msg.textContent = 'PDF descargado: ' + (d.nombre || '') + '. Ya lo puedes compartir por WhatsApp.';
+  }).catch(function () { msg.textContent = 'No se pudo preparar el PDF.'; });
+}
+
+</script>
+<script>
+// Botones acomodables como en la pantalla de un celular: presión
+// larga sobre un botón de menú → modo mover (los botones tiemblan)
+// → se arrastran para reordenar. El orden se guarda en ESTE
+// dispositivo (localStorage), por tarjeta; no se sincroniza entre
+// aparatos ni entre vecinos: cada quien acomoda el suyo.
+
+var ordenBotones_ = {};
+try { ordenBotones_ = JSON.parse(localStorage.getItem('apprico-orden-botones') || '{}'); } catch (e) { ordenBotones_ = {}; }
+var modoMover_ = false;
+var suprimirClick_ = false;
+
+function claveBoton_(b) { return b.id || (b.textContent || '').trim(); }
+function claveContenedor_(c) {
+  var t = c.closest('.tarjeta');
+  if (t && t.id) return 'tarjeta:' + t.id;
+  var sec = c.closest('[id]');
+  return 'cont:' + (sec ? sec.id : 'x');
+}
+function aplicarOrdenBotones_() {
+  document.querySelectorAll('.botones-privada').forEach(function (c) {
+    var orden = ordenBotones_[claveContenedor_(c)];
+    if (!orden || !orden.length) return;
+    var botones = Array.prototype.slice.call(c.children);
+    botones.sort(function (a, b) {
+      var ia = orden.indexOf(claveBoton_(a)), ib = orden.indexOf(claveBoton_(b));
+      if (ia < 0) ia = 999; if (ib < 0) ib = 999;
+      return ia - ib;
+    });
+    botones.forEach(function (b) { c.appendChild(b); });
+  });
+}
+function guardarOrdenBotones_(c) {
+  ordenBotones_[claveContenedor_(c)] = Array.prototype.map.call(c.children, claveBoton_);
+  try { localStorage.setItem('apprico-orden-botones', JSON.stringify(ordenBotones_)); } catch (e) {}
+}
+
+function entrarModoMover_() {
+  if (modoMover_) return;
+  modoMover_ = true;
+  document.body.classList.add('modo-mover');
+  if (!document.getElementById('barra-mover')) {
+    var d = document.createElement('div');
+    d.id = 'barra-mover';
+    d.innerHTML = '<span>Arrastra los botones para acomodarlos a tu gusto.</span> <button type="button" id="bm-listo">Listo</button> <button type="button" id="bm-rest">Restablecer orden</button>';
+    document.body.appendChild(d);
+    document.getElementById('bm-listo').onclick = salirModoMover_;
+    document.getElementById('bm-rest').onclick = function () {
+      ordenBotones_ = {};
+      try { localStorage.removeItem('apprico-orden-botones'); } catch (e) {}
+      salirModoMover_();
+      location.reload();
+    };
+  }
+}
+function salirModoMover_() {
+  modoMover_ = false;
+  document.body.classList.remove('modo-mover');
+  var b = document.getElementById('barra-mover');
+  if (b) b.remove();
+}
+
+// Presión larga (550 ms sin moverse) entra al modo mover; ya en el
+// modo, arrastrar con el dedo o el ratón reordena en vivo.
+(function () {
+  var timer = null, origen = null, sx = 0, sy = 0, arrastrando = null, contenedor = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.botones-privada button') : null;
+    if (!b) return;
+    origen = b; sx = ev.clientX; sy = ev.clientY;
+    if (!modoMover_) {
+      timer = setTimeout(function () { entrarModoMover_(); suprimirClick_ = true; }, 550);
+    }
+  }, true);
+  document.addEventListener('pointermove', function (ev) {
+    if (timer && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) { clearTimeout(timer); timer = null; }
+    if (!modoMover_ || !origen) return;
+    if (!arrastrando) {
+      if (Math.abs(ev.clientX - sx) < 6 && Math.abs(ev.clientY - sy) < 6) return;
+      arrastrando = origen;
+      contenedor = origen.parentElement;
+      arrastrando.classList.add('boton-arrastrando');
+    }
+    ev.preventDefault();
+    var hermanos = Array.prototype.slice.call(contenedor.children);
+    for (var i = 0; i < hermanos.length; i++) {
+      var h = hermanos[i];
+      if (h === arrastrando) continue;
+      var r = h.getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+        var antes = (ev.clientY < r.top + r.height / 2) || (ev.clientX < r.left + r.width / 2 && ev.clientY < r.bottom - 4);
+        contenedor.insertBefore(arrastrando, antes ? h : h.nextSibling);
+        break;
+      }
+    }
+  }, { passive: false });
+  function terminar() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (arrastrando) {
+      arrastrando.classList.remove('boton-arrastrando');
+      guardarOrdenBotones_(contenedor);
+      suprimirClick_ = true;
+      arrastrando = null; contenedor = null;
+    }
+    origen = null;
+  }
+  document.addEventListener('pointerup', terminar, true);
+  document.addEventListener('pointercancel', terminar, true);
+  document.addEventListener('click', function (ev) {
+    if (suprimirClick_) { ev.stopPropagation(); ev.preventDefault(); suprimirClick_ = false; return; }
+    if (modoMover_ && ev.target.closest && ev.target.closest('.botones-privada button')) { ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
+  // Los botones que se inyectan después (módulos nuevos) también
+  // quedan en el orden guardado.
+  var obs = new MutationObserver(function () { if (!modoMover_) aplicarOrdenBotones_(); });
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+
+</script>
 <script src="apprico-api.js"></script>
  <script>var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Así va la privada')>-1){bs[i].onclick=function(){var ps=document.querySelectorAll('#privada-panel');for(var j=0;j<ps.length;j++){ps[j].classList.toggle('oculto')};var p=ps[0];this.textContent=(p.classList.contains('oculto')?'▸ ':'▾ ')+'Así va la privada';};}} 
 function tarjetaRonda_(vistaId, tarjetaId, titulo) {
@@ -743,9 +1188,10 @@ function pintarRondaCasa(d) {
       + '<div class="fila-desg"><span>Pago de agua</span><b>' + dinero(b_.agua) + '</b></div>'
       + '<div class="fila-desg"><span>Riego</span><b>' + dinero(b_.riego) + '</b></div>'
       + '<div class="fila-desg"><span>Fondo de contingencia</span><b>' + dinero(b_.contingencia) + '</b></div>'
+      + (b_.extras || []).map(function (x) { return '<div class="fila-desg"><span>' + esc(x.nombre) + '</span><b>' + dinero(x.monto) + '</b></div>'; }).join('')
       + '<div class="fila-desg"><span><b>Administración interna</b></span><b>' + dinero(b_.admin) + '</b></div>'
       + '<div class="fila-desg"><span>Asociación de Colonos</span><b>' + dinero(b_.ac) + '</b></div>'
-      + '<div class="fila-desg"><span><b>Cuota mensual</b></span><b>' + dinero(b_.total) + '</b></div>'
+      + '<div class="fila-desg"><span><b>Cuota mensual</b></span><b>' + dinero(b_.totalConExtras != null ? b_.totalConExtras : b_.total) + '</b></div>'
       + '<p class="chiquito">Fuente: <a href="https://drive.google.com/file/d/1RDENiJQTlneVki-HDevzfzK7tLZos_XC/view">Integración de cuota autogestión (PDF)</a></p>';
     html += '<button type="button" style="width:100%;text-align:left" onclick="alternarBuzon(this)"><span class="flecha">▸</span> Así se integra tu mensualidad</button><div class="oculto">' + detB_ + '</div>';
   }
@@ -1822,7 +2268,7 @@ function pintarRondaAdmin(d) {
       filtro.innerHTML = '<label>Año</label><select id="admin-anio-sel">' + anios.map(function (a) { return '<option value="' + a + '"' + (a === partes[0] ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select> <label>Mes</label><select id="admin-mes-sel">' + mesesDelAnio.map(function (m) { return '<option value="' + m + '"' + (m === partes[1] ? ' selected' : '') + '>' + nombres[Number(m) - 1] + '</option>'; }).join('') + '</select><div style=\"margin-top:12px\"><button type=\"button\" class=\"btn-guardar\" id=\"admin-filtro-btn\" onclick=\"aplicarFiltroMesAdmin_()\">↻ Actualizar</button> <span id=\"admin-filtro-estado\" class=\"chiquito\"></span></div>';
     }
     var tSaldo = tarjetaRonda_('vista-admin', 'admin-saldo-casa', 'Saldo por casa');
-    if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td id="saldo-casa-' + esc(c.casa) + '">…</td></tr>'; }).join('') + '</table>'; pintarSaldosAlCorte_((d.resumen || [])); }
+    if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th><th>Comentarios</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td id="saldo-casa-' + esc(c.casa) + '">…</td><td id="comentario-casa-' + esc(c.casa) + '"></td></tr>'; }).join('') + '</table>'; pintarSaldosAlCorte_((d.resumen || [])); }
   }
   pintarRelacionEgresos_();
   pintarAdminExtraordinarios_(d);
@@ -1830,7 +2276,7 @@ function pintarRondaAdmin(d) {
   pintarAdminMascotas_(d);
   pintarAdminObjetos_(d);
   pintarCasetaAdmin_();
-  pintarSubidorTickets_(); pintarNomina_(); ajustarResumenMensual_(); pintarServicios_(); pintarBalance_(d); pintarResponsivas_(); pintarBaseCuota_(); pintarSaldos_(); pintarCartera_(); }
+  pintarSubidorTickets_(); pintarNomina_(); pintarPagosExtraAdmin_(); ajustarResumenMensual_(); pintarServicios_(); pintarBalance_(d); pintarResponsivas_(); pintarBaseCuota_(); pintarSaldos_(); pintarCartera_(); }
 function pintarSaldosAlCorte_(resumen) {
   // «Saldo por casa» con el corte al mes corriente (Ronda 12): la tabla
   // se pinta con «…» y esta llamada rellena cada saldo con el de la
@@ -1843,6 +2289,9 @@ function pintarSaldosAlCorte_(resumen) {
     if (r && r.saldos) { Object.keys(r.saldos).forEach(function (casa) { poner(casa, r.saldos[casa]); }); }
     else { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }
   }).withFailureHandler(function () { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }).saldosAlCorte(sesion.token);
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.comentarios) { Object.keys(r.comentarios).forEach(function (casa) { var td = document.getElementById('comentario-casa-' + casa); if (td) td.textContent = r.comentarios[casa]; }); }
+  }).comentariosSaldo(sesion.token);
 }
 function pintarRelacionEgresos_() {
   var t = tarjetaRonda_('vista-admin', 'admin-estados', 'Relación de pagos');
@@ -2046,7 +2495,8 @@ function pintarListaProyectosAdmin(proyectos) {
 }
 
 function pintarProyectosAdmin(proyectos) {
-  adminProyectos_ = proyectos || [];
+  cargarClasesProyectos_(function () {});
+  adminProyectos_ = (proyectos || []).filter(function (p) { return !esPagoExtraFront_(p.id); });
   var el = document.getElementById('admin-proyectos');
   if (!el) return;
   var lista = adminProyectos_;
@@ -2735,6 +3185,7 @@ function tituloPestana_(tarjeta) {
   if (tarjeta.querySelector('#admin-proyectos')) return 'Proyectos';
   if (tarjeta.id === 'admin-extraordinarios') return 'Extraordinarios';
   if (tarjeta.id === 'admin-nomina') return 'Nómina';
+  if (tarjeta.id === 'admin-pagos-extra') return 'Pagos extraordinarios';
   if (tarjeta.id === 'admin-facturas') return 'Facturas';
   if (tarjeta.querySelector('#ticket-foto')) return 'Tickets';
   if (tarjeta.id === 'admin-mascotas' || tarjeta.querySelector('#admin-mascotas-lista')) return 'Mascotas';
@@ -3118,7 +3569,11 @@ function pintarBannerVoto_(proyectos) {
   if (pendiente) el.classList.remove('oculto'); else el.classList.add('oculto');
 }
 function pintarProyectosCasa(proyectos) {
-  proyectosCasa_ = proyectos || [];
+  cargarClasesProyectos_(function () {});
+  proyectosCasa_ = (proyectos || []).filter(function (p) { return !esPagoExtraFront_(p.id); });
+  var anclaPC = document.getElementById('casa-proyectos');
+  if (anclaPC && !document.getElementById('casa-pagos-extra')) { var dv = document.createElement('div'); dv.id = 'casa-pagos-extra'; anclaPC.parentNode.insertBefore(dv, anclaPC.nextSibling); }
+  pintarPagosExtraCasa_();
   var el = document.getElementById('casa-proyectos');
   if (!proyectosCasa_.length) {
     el.innerHTML = '<p class="chiquito">No hay proyectos vigentes por ahora.</p>';
@@ -3188,7 +3643,7 @@ function votarProveedor(id, letra) { if (!bloquearEnvio_(botonClic_())) return;
 }
 
 function pintarRondaConAplicacion_(d) { google.script.run.withSuccessHandler(function (ap) { d.aplicacion = ap || null; pintarRondaConBase_(d); }).withFailureHandler(function () { d.aplicacion = null; pintarRondaConBase_(d); }).aplicacionPago(sesion.token, mesCasa); }
-function pintarRondaConBase_(d) { google.script.run.withSuccessHandler(function (b) { d.base = b || null; pintarRondaCasa(d); }).withFailureHandler(function () { d.base = null; pintarRondaCasa(d); }).baseCuota(sesion.token, mesCasa); }
+function pintarRondaConBase_(d) { google.script.run.withSuccessHandler(function (b) { d.base = b || null; pintarRondaCasa(d); }).withFailureHandler(function () { d.base = null; pintarRondaCasa(d); }).baseCuotaCompleta(sesion.token, mesCasa); }
 function cargarCasa() {
   mostrarCarga_();
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  google.script.run.withSuccessHandler(function (d) { desbloquearBoton_(); ocultarCarga_();
@@ -3900,7 +4355,13 @@ var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
           + '<div class="fila"><b>Gastos del mes:</b> ' + dinero(gastosT + gastosN) + ' <span class="chiquito">(tickets ' + dinero(gastosT) + ' · nómina ' + dinero(gastosN) + ')</span></div>'
           + '<div class="fila"><b>Resultado del mes:</b> ' + dinero(cobrado - gastosT - gastosN) + '</div>'
           + '<div class="fila"><b>Adeudo acumulado al cierre del mes:</b> <span id="balance-adeudo">calculando…</span></div>'
-          + '<div class="fila"><b>Extraordinarios heredados de NDOMI (entrega):</b> ' + dinero(ext) + ' <span class="chiquito">(ya incluidos en el adeudo, salvo el caso en aclaración de la casa 3354)</span></div>';
+          + '<div class="fila"><b>Extraordinarios heredados de NDOMI (entrega):</b> ' + dinero(ext) + ' <span class="chiquito">(ya incluidos en el adeudo)</span></div>'
+          + '<h4>Reporte mensual</h4>'
+          + '<p class="chiquito">El resumen del periodo para los vecinos, con la estructura que traía el de NDOMI. Se genera con los números del portal; descárgalo en PDF para compartirlo por WhatsApp.</p>'
+          + '<label>Mes del reporte</label><input id="rm-mes" type="month" value="' + mesAdmin + '">'
+          + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="generarReporteMensual_()">Generar reporte</button> '
+          + '<button type="button" class="btn-guardar" onclick="descargarReporteMensual_()">Descargar PDF</button>'
+          + '<div id="rm-msg" class="bien"></div><div id="rm-marco" style="margin-top:12px"></div>';
         google.script.run.withSuccessHandler(function (r) { var sp = document.getElementById('balance-adeudo'); if (sp && r) sp.textContent = dinero(r.adeudo); }).withFailureHandler(function () { var sp = document.getElementById('balance-adeudo'); if (sp) sp.textContent = '—'; }).adeudoAlMes(sesion.token, mesAdmin);
       }
       var responsivasAnio_ = '2026';
@@ -4208,9 +4669,10 @@ function pintarBaseCuota_() {
       + '<table class="tabla-cuenta"><tr class="tc-total"><td>Concepto</td><td>Por casa</td><td>Total (' + b.n + ' casas)</td></tr>'
       + fila_('Conserjería, jardinería e intendencia <span class="chiquito">(sueldo fijo de ' + dinero(b.sueldo) + ')</span>', b.conserjeria)
       + fila_('Recolección de basura', b.basura) + fila_('Energía eléctrica', b.energia) + fila_('Pago de agua', b.agua) + fila_('Riego', b.riego) + fila_('Fondo de contingencia', b.contingencia)
+      + (b.extras || []).map(function (x) { return fila_(esc(x.nombre), x.monto); }).join('')
       + '<tr class="tc-mens"><td>Administración interna</td><td>' + dinero(b.admin) + '</td><td>' + dinero(Math.round(b.admin * b.n * 100) / 100) + '</td></tr>'
       + fila_('Asociación de Colonos (cuenta aparte)', b.ac)
-      + '<tr class="tc-mens"><td>Cuota mensual</td><td>' + dinero(b.total) + '</td><td>' + dinero(Math.round(b.total * b.n * 100) / 100) + '</td></tr></table>'
+      + '<tr class="tc-mens"><td>Cuota mensual</td><td>' + dinero(b.totalConExtras != null ? b.totalConExtras : b.total) + '</td><td>' + dinero(Math.round((b.totalConExtras != null ? b.totalConExtras : b.total) * b.n * 100) / 100) + '</td></tr></table>'
       + '<p class="chiquito">Fuente: <a href="https://drive.google.com/file/d/1RDENiJQTlneVki-HDevzfzK7tLZos_XC/view">Integración de cuota autogestión (PDF)</a></p>'
       + '<h3 style="color:#fff">Editar la base</h3>'
       + '<label>A partir de qué mes aplica el cambio</label><input id="base-desde" type="month" value="' + b.desde + '">'
@@ -4223,8 +4685,9 @@ function pintarBaseCuota_() {
       + campo_('base-contingencia', 'Fondo de contingencia, por casa', b.contingencia)
       + campo_('base-ac', 'Asociación de Colonos, por casa', b.ac)
       + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="guardarBaseCuota_()"><img src="guardar-icono.png" alt="">Guardar con esta vigencia</button><div id="base-ok" class="bien"></div>'
-      + (hist_ ? '<h3 style="color:#fff">Antecedente de la base</h3>' + hist_ : '');
-  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la base.</p>'; }).baseCuota(sesion.token, '');
+      + (hist_ ? '<h3 style="color:#fff">Antecedente de la base</h3>' + hist_ : '') + '<div id="rubros-extra-admin"></div>';
+    pintarRubrosExtra_();
+  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la base.</p>'; }).baseCuotaCompleta(sesion.token, '');
 }
 function guardarBaseCuota_() {
   function v_(id) { var e = document.getElementById(id); return e ? e.value : ''; }

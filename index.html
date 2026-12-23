@@ -523,6 +523,12 @@ function pintarResumenMensual_(d) {
   if (!el) return;
   var tabla = '<tr><th>Casa</th><th>Habitantes</th><th>Cuota</th><th>Pago</th></tr>';
   tabla += (d.resumen || []).map(function (c) { return '<tr><td><b>' + esc(c.casa) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + dinero(c.cuota) + '</td><td><span class="pastilla ' + (c.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + esc(c.estado) + '</span></td></tr>'; }).join('');
+  var totCuota = 0, totPago = 0;
+  (d.resumen || []).forEach(function (c) {
+    totCuota += Number(c.cuota) || 0;
+    if (Object.prototype.hasOwnProperty.call(pagosDelMes_, c.casa)) totPago += Number(pagosDelMes_[c.casa]) || 0;
+  });
+  tabla += '<tr class="fila-total"><td colspan="2"><b>Total</b></td><td><b>' + dinero(totCuota) + '</b></td><td><b>' + dinero(totPago) + '</b></td></tr>';
   el.innerHTML = tabla;
 }
 function cambiarMesCal(dir) {
@@ -3940,6 +3946,7 @@ var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
   var ths = filas[0].querySelectorAll('th');
   if (ths.length >= 4) ths[3].textContent = 'Pago';
   for (var i = 1; i < filas.length; i++) {
+    if (filas[i].className === 'fila-total') continue;
     var tds = filas[i].querySelectorAll('td');
     if (tds.length < 4) continue;
     var casa = tds[0].textContent.trim();

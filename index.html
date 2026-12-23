@@ -550,7 +550,8 @@ function pintarPagosExtraAdmin_() {
   var t = tarjetaRonda_('vista-admin', 'admin-pagos-extra', 'Pagos extraordinarios');
   if (t) {
     var c = t.querySelector('.ronda-cuerpo');
-    if (c && !document.getElementById('admin-pagos-extra-lista')) {
+    if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
+    if (!document.getElementById('admin-pagos-extra-lista')) {
       c.innerHTML = '<div id="admin-pagos-extra-lista"><p class="chiquito">Cargando pagos extraordinarios…</p></div>'
         + '<h4>Dar de alta un pago extraordinario</h4>'
         + '<label>Nombre del pago</label><input id="pe-nuevo-titulo" type="text" placeholder="Ej. Bono de fin de año">'
@@ -571,8 +572,8 @@ function pintarPagosExtraAdmin_() {
       var b = document.createElement('button');
       b.id = 'btn-pagos-extra';
       b.type = 'button';
-      b.textContent = 'Pagos extraordinarios';
-      b.setAttribute('onclick', "abrirModulo_('Pagos extraordinarios')");
+      b.innerHTML = '<span class="ficha"><img src="tickets-icono.png" alt=""></span>Pagos extraordinarios';
+      b.setAttribute('onclick', "abrirModulo_('vista-admin', 'Pagos extraordinarios', 'admin')");
       cont.appendChild(b);
     }
   }

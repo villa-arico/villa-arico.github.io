@@ -493,11 +493,38 @@ function recargarMesAdmin_() {
     google.script.run.withSuccessHandler(function (d) {
       if (seq !== cambioMesAdminSeq_) return;
       adminDatos = d;
+      pintarResumenMensual_(d);
       pintarRondaAdmin(d);
     }).withFailureHandler(function () { if (seq === cambioMesAdminSeq_) cargarAdmin(); }).datosAdmin(sesion.token, mesAdmin);
   }).withFailureHandler(function () { if (seq === cambioMesAdminSeq_) cargarAdmin(); }).pagosMes(sesion.token, mesAdmin);
 }
 function mesActual_() { var f = new Date(); return f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2); }
+function aplicarFiltroMesAdmin_() {
+  // Botón «Actualizar» del Resumen Mensual (pedido de Migmig, 2026-12-22):
+  // los selects ya no disparan la búsqueda al cambiar; el recargo arranca
+  // hasta que se presiona el botón, con aviso visible de «Actualizando…».
+  var a = document.getElementById('admin-anio-sel');
+  var m = document.getElementById('admin-mes-sel');
+  if (!a || !m) return;
+  mesAdmin = a.value + '-' + m.value;
+  var est = document.getElementById('admin-filtro-estado');
+  if (est) est.textContent = 'Actualizando…';
+  var btn = document.getElementById('admin-filtro-btn');
+  if (btn) btn.disabled = true;
+  recargarMesAdmin_();
+}
+function pintarResumenMensual_(d) {
+  // Repinta las filas del Resumen Mensual con los cargos REALES del mes
+  // (c.cuota de datosAdmin). La ruta ligera de cambio de mes no pasaba por
+  // aquí y la tabla quedaba con las cuotas del mes anterior, mezcladas con
+  // los pagos del mes nuevo (visto por Migmig el 2026-12-22: junio con la
+  // cuota de diciembre, $1,545). ajustarResumenMensual_ pone la columna Pago.
+  var el = document.getElementById('admin-resumen');
+  if (!el) return;
+  var tabla = '<tr><th>Casa</th><th>Habitantes</th><th>Cuota</th><th>Pago</th></tr>';
+  tabla += (d.resumen || []).map(function (c) { return '<tr><td><b>' + esc(c.casa) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + dinero(c.cuota) + '</td><td><span class="pastilla ' + (c.estado === 'Pendiente' ? 'pend' : 'ok') + '">' + esc(c.estado) + '</span></td></tr>'; }).join('');
+  el.innerHTML = tabla;
+}
 function cambiarMesCal(dir) {
   calMes += dir;
   if (calMes < 0) { calMes = 11; calAnio -= 1; }
@@ -1572,7 +1599,7 @@ function pintarRondaAdmin(d) {
       var partes = String(d.mes || '').split('-');
       var nombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
       var mesesDelAnio = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-      filtro.innerHTML = '<label>Año</label><select id="admin-anio-sel" onchange="cambiarMesAdmin()">' + anios.map(function (a) { return '<option value="' + a + '"' + (a === partes[0] ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select> <label>Mes</label><select id="admin-mes-sel" onchange="cambiarMesAdmin()">' + mesesDelAnio.map(function (m) { return '<option value="' + m + '"' + (m === partes[1] ? ' selected' : '') + '>' + nombres[Number(m) - 1] + '</option>'; }).join('') + '</select>';
+      filtro.innerHTML = '<label>Año</label><select id="admin-anio-sel">' + anios.map(function (a) { return '<option value="' + a + '"' + (a === partes[0] ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select> <label>Mes</label><select id="admin-mes-sel">' + mesesDelAnio.map(function (m) { return '<option value="' + m + '"' + (m === partes[1] ? ' selected' : '') + '>' + nombres[Number(m) - 1] + '</option>'; }).join('') + '</select> <button type=\"button\" class=\"btn-guardar\" id=\"admin-filtro-btn\" onclick=\"aplicarFiltroMesAdmin_()\"><img src=\"guardar-icono.png\" alt=\"\">Actualizar</button> <span id=\"admin-filtro-estado\" class=\"chiquito\"></span>';
     }
     var tSaldo = tarjetaRonda_('vista-admin', 'admin-saldos', 'Saldo por casa');
     if (tSaldo) { var cs = tSaldo.querySelector('.ronda-cuerpo'); if (!cs) { cs = document.createElement('div'); cs.className = 'ronda-cuerpo'; tSaldo.appendChild(cs); } cs.innerHTML = '<table><tr><th>Casa</th><th>Saldo pendiente</th></tr>' + (d.resumen || []).map(function (c) { return '<tr><td><b><a href="#" data-casa="' + esc(c.casa) + '" onclick="abrirFichaCasa_(this.getAttribute(\'data-casa\'));return false">' + esc(c.casa) + '</a></b></td><td>' + (c.saldo > 0 ? dinero(c.saldo) : 'Al corriente') + '</td></tr>'; }).join('') + '</table>'; }

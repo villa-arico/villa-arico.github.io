@@ -1433,52 +1433,201 @@ function desbloquearManttoPalapa_(fecha) {
   });
 }
 var TIPOS_NOMINA_FRONT_ = ['Pago quincena', 'Bono', 'Vacaciones', 'Permiso', 'Préstamo', 'Abono a préstamo', 'Otro'];
+var empleadoActual_ = null;
 function pintarNomina_() {
-  var c = cuerpoRonda_('vista-admin', 'admin-nomina', 'Nómina de José Manuel');
+  var c = cuerpoRonda_('vista-admin', 'admin-nomina', 'Nómina');
   if (!c) return;
+  empleadoActual_ = null;
+  c.innerHTML =
+    '<div id="nomina-vista-lista">' +
+    '<p class="chiquito">Empleados activos de la privada. Toca un empleado para ver su expediente.</p>' +
+    '<div id="emp-lista"><p class="chiquito">Cargando…</p></div>' +
+    '<h4>Agregar empleado</h4>' +
+    '<label>Nombre<input type="text" id="emp-nuevo-nombre" placeholder="Nombre completo"></label>' +
+    '<label>Posición<input type="text" id="emp-nuevo-posicion" placeholder="Ej. Conserje"></label>' +
+    '<button type="button" class="btn-guardar" onclick="altaEmpleadoFront(this)"><img src="guardar-icono.png" alt="">Agregar empleado</button>' +
+    '<div id="emp-ok"></div></div>' +
+    '<div id="nomina-vista-expediente" class="oculto"></div>';
+  cargarEmpleados_();
+}
+function cargarEmpleados_() {
+  var lista = document.getElementById('emp-lista');
+  if (!lista) return;
+  google.script.run.withSuccessHandler(function (d) {
+    var emps = (d && d.empleados) || [];
+    if (!emps.length) { lista.innerHTML = '<p class="chiquito">Sin empleados activos.</p>'; return; }
+    lista.innerHTML = emps.map(function (e) {
+      return '<div class="fila"><a href="#" onclick="abrirExpediente_(' + e.id + ');return false"><b>' + esc(e.nombre) + '</b></a><br><span class="chiquito">' + esc(e.posicion) + '</span></div>';
+    }).join('');
+  }).withFailureHandler(function (e) { lista.innerHTML = '<p class="chiquito">No se pudieron cargar los empleados.</p>'; }).empleadosNomina(sesion.token);
+}
+function altaEmpleadoFront(btn) {
+  var datos = {
+    nombre: document.getElementById('emp-nuevo-nombre').value,
+    posicion: document.getElementById('emp-nuevo-posicion').value
+  };
+  conCandado(botonClic_(btn), function (listo) {
+    google.script.run.withSuccessHandler(function () {
+      listo();
+      mostrarAviso('emp-ok', 'Empleado agregado ✔');
+      document.getElementById('emp-nuevo-nombre').value = '';
+      document.getElementById('emp-nuevo-posicion').value = '';
+      cargarEmpleados_();
+    }).withFailureHandler(function (e) { listo(); mostrarAviso('emp-ok', e.message || 'No se pudo agregar', true); })
+      .altaEmpleado(sesion.token, datos);
+  });
+}
+function abrirExpediente_(id) {
+  empleadoActual_ = Number(id) || 0;
+  var lista = document.getElementById('nomina-vista-lista');
+  if (lista) lista.classList.add('oculto');
+  var v = document.getElementById('nomina-vista-expediente');
+  if (!v) return;
+  v.classList.remove('oculto');
+  v.innerHTML = '<p class="chiquito">Cargando expediente…</p>';
+  cargarExpediente_();
+}
+function volverEmpleados_() {
+  empleadoActual_ = null;
+  var v = document.getElementById('nomina-vista-expediente');
+  if (v) { v.classList.add('oculto'); v.innerHTML = ''; }
+  var lista = document.getElementById('nomina-vista-lista');
+  if (lista) lista.classList.remove('oculto');
+  cargarEmpleados_();
+}
+function cargarExpediente_() {
+  if (!empleadoActual_) return;
+  google.script.run.withSuccessHandler(function (d) {
+    pintarExpediente_(d);
+  }).withFailureHandler(function (e) {
+    var v = document.getElementById('nomina-vista-expediente');
+    if (v) v.innerHTML = '<p class="chiquito">No se pudo cargar el expediente.</p>';
+  }).expedienteNomina(sesion.token, empleadoActual_);
+}
+function reciboControl_(m) {
+  if (m.urlRecibo) return '<a href="' + esc(m.urlRecibo) + '" target="_blank" rel="noopener">📎 Ver recibo firmado</a>';
+  return '<label class="chiquito">Recibo firmado (foto o PDF) <input type="file" id="nomina-recibo-' + m.id + '" accept="image/*,.pdf" style="width:auto"></label> <button type="button" onclick="subirReciboExp_(this, ' + m.id + ')">Subir recibo</button>';
+}
+function subirReciboExp_(btn, id) {
+  var input = document.getElementById('nomina-recibo-' + id);
+  if (!input || !input.files[0]) { mostrarAviso('exp-ok', 'Elige primero el archivo del recibo (foto o PDF).'); return; }
+  conCandado(botonClic_(btn), function (listo) {
+    leerFoto_('nomina-recibo-' + id, function (b64, nombre) {
+      var tipo = input.files[0].type || '';
+      google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('exp-ok', 'Recibo guardado ✔'); cargarExpediente_(); })
+        .withFailureHandler(function (e) { listo(); mostrarAviso('exp-ok', e.message || 'No se pudo subir', true); })
+        .subirReciboNomina(sesion.token, JSON.stringify({ id: id, nombreArchivo: nombre, tipoMime: tipo, base64: b64 }));
+    });
+  });
+}
+function pintarExpediente_(d) {
+  var v = document.getElementById('nomina-vista-expediente');
+  if (!v || !d || !d.empleado) return;
+  var e = d.empleado;
+  var vac = d.vacaciones || {};
+  var r = d.resumen || {};
   var hoy = new Date();
   var hoyTxt = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
   var opts = TIPOS_NOMINA_FRONT_.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('');
-  c.innerHTML =
-    '<p class="chiquito">José Manuel Quiñonez Ávila · $10,000 al mes · quincenas los días 15 y fin de mes</p>' +
-    '<div id="nomina-resumen"></div>' +
+  var html = '<a href="#" onclick="volverEmpleados_();return false">← Volver a empleados</a>' +
+    '<h4>' + esc(e.nombre) + '</h4><div id="exp-ok"></div>' +
+    '<h5>Datos generales</h5><table>' +
+    '<tr><td>Posición</td><td><b>' + esc(e.posicion || '—') + '</b></td></tr>' +
+    '<tr><td>Edad</td><td><b>' + (e.edad != null ? e.edad + ' años' : '—') + '</b></td></tr>' +
+    '<tr><td>Fecha de nacimiento</td><td><b>' + esc(e.fechaNacimiento || '—') + '</b></td></tr>' +
+    '<tr><td>Horario</td><td><b>' + esc(e.horario || '—') + '</b></td></tr>' +
+    '<tr><td>Fecha de ingreso</td><td><b>' + esc(e.fechaIngreso || '—') + '</b></td></tr>' +
+    '<tr><td>Sueldo mensual</td><td><b>' + dinero(e.sueldo || 0) + '</b></td></tr>' +
+    '<tr><td>Días de pago</td><td><b>' + esc(e.diasPago || '—') + '</b></td></tr></table>' +
+    '<h5>Vacaciones</h5><div class="rep-cifras">' +
+    '<div class="rep-cifra"><b>' + (vac.derecho || 0) + '</b>Días disponibles</div>' +
+    '<div class="rep-cifra"><b>' + (vac.tomados || 0) + '</b>Días tomados</div>' +
+    '<div class="rep-cifra"><b>' + (vac.restantes != null ? vac.restantes : 0) + '</b>Días restantes</div></div>' +
+    '<label>Días disponibles<input type="number" id="exp-vac-derecho" min="0" step="0.5" value="' + (vac.derecho || 0) + '"></label>' +
+    '<label>Días tomados<input type="number" id="exp-vac-tomados" min="0" step="0.5" value="' + (vac.tomados || 0) + '"></label>' +
+    '<button type="button" class="btn-guardar" onclick="guardarVacacionesFront(this)"><img src="guardar-icono.png" alt="">Guardar vacaciones</button>' +
+    '<h5>Pagos pendientes</h5>';
+  var pend = (d.proximosPagos || []).map(function (p) {
+    return '<div class="fila"><b>' + dinero(p.monto) + '</b> · ' + esc(p.concepto) + '<br><span class="chiquito">' + esc(p.fecha) + '</span></div>';
+  }).join('');
+  html += pend || '<p class="chiquito">Sin pagos próximos calculados.</p>';
+  if ((r.saldoPrestamos || 0) > 0) html += '<p class="chiquito">Saldo de préstamos: <b>' + dinero(r.saldoPrestamos) + '</b></p>';
+  html += '<p class="chiquito">Pagado acumulado (quincenas y bonos): <b>' + dinero(r.pagadoTotal || 0) + '</b> · Días de permiso: <b>' + (r.diasPermisos || 0) + '</b></p>';
+  html += '<h5>Recibos de nómina</h5>';
+  var rec = d.recibos || [];
+  if (!rec.length) html += '<p class="chiquito">Sin pagos registrados todavía.</p>';
+  rec.forEach(function (a) {
+    html += '<h5>' + esc(a.anio) + '</h5>';
+    a.meses.forEach(function (ms) {
+      html += '<p class="chiquito"><b>' + esc(nombreMes(a.anio + '-' + ms.mes)) + '</b></p>' + ms.items.map(function (m) {
+        return '<div class="fila"><b>' + esc(m.tipo) + '</b> · ' + dinero(m.monto) + '<br>' + esc(m.concepto) + '<br><span class="chiquito">' + esc(m.fecha) + '</span><br>' + reciboControl_(m) + '</div>';
+      }).join('');
+    });
+  });
+  html += '<h5>Editar datos del empleado</h5>' +
+    '<label>Nombre<input type="text" id="exp-nombre" value="' + esc(e.nombre) + '"></label>' +
+    '<label>Posición<input type="text" id="exp-posicion" value="' + esc(e.posicion) + '"></label>' +
+    '<label>Fecha de nacimiento<input type="date" id="exp-nacimiento" value="' + esc(e.fechaNacimiento || '') + '"></label>' +
+    '<label>Fecha de ingreso<input type="date" id="exp-ingreso" value="' + esc(e.fechaIngreso || '') + '"></label>' +
+    '<label>Horario<input type="text" id="exp-horario" value="' + esc(e.horario) + '" placeholder="Ej. Lun a sáb 8:00–17:00"></label>' +
+    '<label>Sueldo mensual $<input type="number" id="exp-sueldo" min="0" step="0.01" value="' + (e.sueldo || 0) + '"></label>' +
+    '<label>Días de pago<input type="text" id="exp-diaspago" value="' + esc(e.diasPago) + '" placeholder="Ej. 15 y fin de mes"></label>' +
+    '<label>Activo<select id="exp-activo"><option value="Sí"' + (e.activo !== 'No' ? ' selected' : '') + '>Sí</option><option value="No"' + (e.activo === 'No' ? ' selected' : '') + '>No</option></select></label>' +
+    '<button type="button" class="btn-guardar" onclick="guardarEmpleadoFront(this)"><img src="guardar-icono.png" alt="">Guardar datos</button>' +
+    '<h5>Registrar movimiento</h5>' +
     '<label>Fecha<input type="date" id="nomina-fecha" value="' + hoyTxt + '"></label>' +
     '<label>Tipo de movimiento<select id="nomina-tipo" onchange="nominaTipoCambio_()">' + opts + '</select></label>' +
     '<label>Concepto<input type="text" id="nomina-concepto" placeholder="Ej. Quincena 16–31 de diciembre"></label>' +
     '<label><span id="nomina-monto-label">Monto $</span><input type="number" id="nomina-monto" min="0" step="0.01" placeholder="0.00"></label>' +
     '<label>Notas (opcional)<input type="text" id="nomina-notas" placeholder="Ej. Recibo firmado"></label>' +
     '<button type="button" class="btn-guardar" onclick="registrarNominaFront(this)"><img src="guardar-icono.png" alt="">Registrar movimiento</button>' +
-    '<div id="nomina-ok"></div>' +
-    '<h4>Historial</h4><div id="nomina-lista"><p class="chiquito">Cargando…</p></div>';
-  cargarNomina_();
+    '<h5>Historial</h5>';
+  var movs = d.movimientos || [];
+  html += movs.length ? movs.map(function (m) {
+    var esDias = (m.tipo === 'Vacaciones' || m.tipo === 'Permiso');
+    var cant = esDias ? (m.monto + (Number(m.monto) === 1 ? ' día' : ' días')) : dinero(m.monto);
+    return '<div class="fila"><b>' + esc(m.tipo) + '</b> · ' + cant + '<br>' + esc(m.concepto) +
+      '<br><span class="chiquito">' + esc(m.fecha) + (m.notas ? ' · ' + esc(m.notas) : '') + '</span><br>' + reciboControl_(m) + '</div>';
+  }).join('') : '<p class="chiquito">Sin movimientos registrados.</p>';
+  v.innerHTML = html;
+}
+function guardarVacacionesFront(btn) {
+  var datos = {
+    id: empleadoActual_,
+    vacDerecho: parseFloat(document.getElementById('exp-vac-derecho').value) || 0,
+    vacTomados: parseFloat(document.getElementById('exp-vac-tomados').value) || 0
+  };
+  conCandado(botonClic_(btn), function (listo) {
+    google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('exp-ok', 'Vacaciones guardadas ✔'); cargarExpediente_(); })
+      .withFailureHandler(function (e) { listo(); mostrarAviso('exp-ok', e.message || 'No se pudo guardar', true); })
+      .guardarEmpleado(sesion.token, datos);
+  });
+}
+function guardarEmpleadoFront(btn) {
+  var datos = {
+    id: empleadoActual_,
+    nombre: document.getElementById('exp-nombre').value,
+    posicion: document.getElementById('exp-posicion').value,
+    fechaNacimiento: document.getElementById('exp-nacimiento').value,
+    fechaIngreso: document.getElementById('exp-ingreso').value,
+    horario: document.getElementById('exp-horario').value,
+    sueldo: parseFloat(document.getElementById('exp-sueldo').value) || 0,
+    diasPago: document.getElementById('exp-diaspago').value,
+    activo: document.getElementById('exp-activo').value
+  };
+  conCandado(botonClic_(btn), function (listo) {
+    google.script.run.withSuccessHandler(function () { listo(); mostrarAviso('exp-ok', 'Datos guardados ✔'); cargarExpediente_(); })
+      .withFailureHandler(function (e) { listo(); mostrarAviso('exp-ok', e.message || 'No se pudo guardar', true); })
+      .guardarEmpleado(sesion.token, datos);
+  });
 }
 function nominaTipoCambio_() {
   var t = document.getElementById('nomina-tipo').value;
   document.getElementById('nomina-monto-label').textContent = (t === 'Vacaciones' || t === 'Permiso') ? 'Días' : 'Monto $';
 }
-function cargarNomina_() {
-  google.script.run.withSuccessHandler(function (d) {
-    var r = (d && d.resumen) || {};
-    var res = document.getElementById('nomina-resumen');
-    if (res) res.innerHTML = '<div class="rep-cifras">' +
-      '<div class="rep-cifra"><b>' + dinero(r.pagadoTotal || 0) + '</b>Pagado (quincenas y bonos)</div>' +
-      '<div class="rep-cifra"><b>' + dinero(r.saldoPrestamos || 0) + '</b>Saldo de préstamos</div>' +
-      '<div class="rep-cifra"><b>' + (r.diasVacaciones || 0) + '</b>Días de vacaciones</div>' +
-      '<div class="rep-cifra"><b>' + (r.diasPermisos || 0) + '</b>Días de permiso</div></div>';
-    var lista = document.getElementById('nomina-lista');
-    if (!lista) return;
-    var movs = (d && d.movimientos) || [];
-    if (!movs.length) { lista.innerHTML = '<p class="chiquito">Sin movimientos registrados.</p>'; return; }
-    lista.innerHTML = movs.map(function (m) {
-      var esDias = (m.tipo === 'Vacaciones' || m.tipo === 'Permiso');
-      var cant = esDias ? (m.monto + (Number(m.monto) === 1 ? ' día' : ' días')) : dinero(m.monto);
-      return '<div class="fila"><b>' + esc(m.tipo) + '</b> · ' + cant + '<br>' + esc(m.concepto) +
-        '<br><span class="chiquito">' + esc(m.fecha) + (m.notas ? ' · ' + esc(m.notas) : '') + '</span><br>' + (m.urlRecibo ? '<a href="' + esc(m.urlRecibo) + '" target="_blank" rel="noopener">📎 Ver recibo firmado</a>' : '<label class="chiquito">Recibo firmado (foto o PDF) <input type="file" id="nomina-recibo-' + m.id + '" accept="image/*,.pdf" style="width:auto"></label> <button type="button" onclick="subirReciboNominaFront_(this, ' + m.id + ')">Subir recibo</button>') + '</div>';
-    }).join('');
-  }).withFailureHandler(function (e) { mostrarAviso('nomina-ok', e.message || 'No se pudo cargar la nómina', true); }).datosNomina(sesion.token);
-}
 function registrarNominaFront(btn) {
   var datos = {
+    empleado: empleadoActual_,
     fecha: document.getElementById('nomina-fecha').value,
     tipo: document.getElementById('nomina-tipo').value,
     concepto: document.getElementById('nomina-concepto').value,
@@ -1488,13 +1637,10 @@ function registrarNominaFront(btn) {
   conCandado(botonClic_(btn), function (listo) {
     google.script.run.withSuccessHandler(function () {
       listo();
-      mostrarAviso('nomina-ok', 'Movimiento registrado ✔');
-      document.getElementById('nomina-concepto').value = '';
-      document.getElementById('nomina-monto').value = '';
-      document.getElementById('nomina-notas').value = '';
-      cargarNomina_();
-    }).withFailureHandler(function (e) { listo(); mostrarAviso('nomina-ok', e.message || 'No se pudo registrar', true); })
-      .registrarNomina(sesion.token, datos);
+      mostrarAviso('exp-ok', 'Movimiento registrado ✔');
+      cargarExpediente_();
+    }).withFailureHandler(function (e) { listo(); mostrarAviso('exp-ok', e.message || 'No se pudo registrar', true); })
+      .registrarNominaEmp(sesion.token, datos);
   });
 }
 function pintarCasetaAdmin_() {

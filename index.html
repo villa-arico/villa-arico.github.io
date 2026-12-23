@@ -1584,7 +1584,7 @@ function calendarioPagosHtml_(exp) {
   var hoyStr = fmt(hoy);
   return '<h4>Calendario de pagos</h4><table><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Estado</th></tr>' + filas.map(function (f) {
     var estado = f.pagado ? 'Pagado' : (f.fecha < hoyStr ? 'Pendiente' : 'Programado');
-    return '<tr><td>' + esc(formatoFechaAmigable(f.fecha)) + '</td><td>' + esc(f.concepto) + '</td><td>' + dinero(f.monto) + '</td><td>' + estado + '</td></tr>';
+    return '<tr><td>' + esc(formatoFechaAmigable_(f.fecha)) + '</td><td>' + esc(f.concepto) + '</td><td>' + dinero(f.monto) + '</td><td>' + estado + '</td></tr>';
   }).join('') + '</table><p class="chiquito">Quincenas los días 15 y fin de mes. El aguinaldo se paga antes del 20 de diciembre: 15 días de sueldo, proporcional el primer año según la fecha de ingreso.</p>';
 }
 function pintarExpediente_(d) {
@@ -1859,7 +1859,7 @@ function pintarRelacionEgresos_() {
       (a.meses || []).forEach(function (m) {
         h += '<h4>' + esc(nombreMes(m.mes)) + ' · ' + dinero(m.total) + '</h4>';
         h += '<table><tr><th>Fecha</th><th>Rubro</th><th>Concepto</th><th>Monto</th><th></th></tr>' + (m.items || []).map(function (it) {
-          return '<tr><td>' + esc(formatoFechaAmigable(it.fecha)) + '</td><td>' + esc(it.rubro) + '</td><td>' + esc(it.concepto) + '</td><td>' + dinero(it.monto) + '</td><td>' + (it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">📄 Respaldo</a>' : '') + '</td></tr>';
+          return '<tr><td>' + esc(formatoFechaAmigable_(it.fecha)) + '</td><td>' + esc(it.rubro) + '</td><td>' + esc(it.concepto) + '</td><td>' + dinero(it.monto) + '</td><td>' + (it.urlRecibo ? '<a href="' + esc(it.urlRecibo) + '" target="_blank" rel="noopener">📄 Respaldo</a>' : '') + '</td></tr>';
         }).join('') + '</table>';
       });
     });
@@ -4333,7 +4333,7 @@ function verCuadroCartera_() {
     + '<div class="cr-cabeza"><b>VILLA ARICO</b><span>Cartera por casa · ' + esc(nombreMes(d.mes)) + '</span></div>'
     + (filas || '<p class="cr-nota">Ninguna casa tiene adeudo al corte.</p>')
     + '<div class="cr-balance"><span>Total de cartera</span><b>' + dinero(d.totalCartera) + '</b></div>'
-    + '<p class="cr-nota">' + conDeuda.length + ' casas con adeudo · ' + alCorriente + ' al corriente. Cuadro generado el ' + fechaGen + ' desde los datos del portal.</p>'
+    + '<p class="cr-nota">' + conDeuda.length + ' casas con adeudo de 22. Cuadro generado el ' + fechaGen + ' desde los datos del portal.</p>'
     + '</div>';
   cuadro.style.display = '';
   v.className = 'abierto';

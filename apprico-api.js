@@ -31,7 +31,7 @@ var APPRICO_EXEC_PRODUCCION_ = 'https://script.google.com/macros/s/AKfycbxweE1sR
 var APPRICO_EXEC = APPRICO_EXEC_PRODUCCION_;
 
 // Funciones que viajan por POST (llevan foto en base64).
-var APPRICO_FNS_FOTO_ = { registrarMascota: true, reportarObjeto: true, reportarCerco: true, registrarHallazgo: true, subirTicket: true, subirResponsiva: true, subirReciboNomina: true, documentoPortal: true };
+var APPRICO_FNS_FOTO_ = { registrarMascota: true, reportarObjeto: true, reportarCerco: true, registrarHallazgo: true, subirTicket: true, subirResponsiva: true, subirReciboNomina: true };
 // Apps Script en frío puede tardar; el timeout es generoso.
 var APPRICO_TIMEOUT_MS_ = 60000;
 var appricoSeq_ = 0;

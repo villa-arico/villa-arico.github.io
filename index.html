@@ -267,7 +267,9 @@
 .publicas-botones button { flex: 1; width: 100%; }
 
 .fila-total td{font-weight:700;border-top:2px solid #1d3b2a;background:#eef4ee}
-.modo-mover .botones-privada button{animation:temblor .22s ease-in-out infinite alternate;touch-action:none}
+.botones-privada button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.botones-privada button img{-webkit-user-drag:none;pointer-events:none}
+.modo-mover .botones-privada button{animation:temblor .22s ease-in-out infinite alternate}
 @keyframes temblor{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
 .boton-arrastrando{opacity:.75;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5;position:relative}
 #barra-mover{position:fixed;left:0;right:0;bottom:0;background:#1d3b2a;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:999;font-size:13px}

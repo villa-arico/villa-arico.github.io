@@ -2319,7 +2319,7 @@ function pintarSaldosAlCorte_(resumen) {
     else { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }
   }).withFailureHandler(function () { Object.keys(respaldo).forEach(function (casa) { poner(casa, respaldo[casa]); }); }).saldosAlCorte(sesion.token);
   google.script.run.withSuccessHandler(function (r) {
-    if (r && r.comentarios) { Object.keys(r.comentarios).forEach(function (casa) { var td = document.getElementById('comentario-casa-' + casa); if (td) td.textContent = r.comentarios[casa]; }); }
+    if (r && r.comentarios) { Object.keys(r.comentarios).forEach(function (casa) { var td = document.getElementById('comentario-casa-' + casa); if (td) td.textContent = r.comentarios[casa] + ((r.montos && r.montos[casa]) ? ': ' + dinero(r.montos[casa]) : ''); }); }
   }).comentariosSaldo(sesion.token);
 }
 function pintarRelacionEgresos_() {

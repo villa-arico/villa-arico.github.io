@@ -1331,7 +1331,7 @@ var reglamentoTexto_=null;function cargarReglamentoWeb_(){if(reglamentoTexto_!==
   if (!t) return;
   var html = '<p>Aprobado por encuesta de WhatsApp</p>';
   if (d.urlReglamento) html += '<p><button type="button" onclick="window.open(\'' + esc(d.urlReglamento) + '\', \'_blank\')">Descargar el Reglamento (PDF)</button></p>';
-  html += '<h3>Versión web del reglamento</h3><input id="reglamento-buscador" type="search" placeholder="Buscar en el reglamento…" oninput="pintarReglamentoWeb_()"><div id="reglamento-web"><p class="chiquito">Cargando la versión web…</p></div><h3>¿Tienes sugerencias o comentarios no previstos en este reglamento? Comenta.</h3><textarea id="reglamento-sugerencia" rows="3" placeholder="Escribe tu sugerencia o comentario…"></textarea><button onclick="enviarSugerenciaReglamento()">Enviar sugerencia</button><div id="reglamento-sugerencia-ok" class="bien"></div>'; var cuerpo = t.querySelector('.reglamento-cuerpo');
+  html += '<h3>Versión web del reglamento</h3><input id="reglamento-buscador" type="search" placeholder="Buscar en el reglamento…" oninput="pintarReglamentoWeb_()"><div id="reglamento-web"><p class="chiquito">Cargando la versión web…</p></div><h3>¿Tienes sugerencias o comentarios no previstos en este reglamento? Comenta.</h3><textarea id="reglamento-sugerencia" rows="3" placeholder="Escribe tu sugerencia o comentario…"></textarea><button class="btn-guardar" onclick="enviarSugerenciaReglamento()">Enviar sugerencia</button><div id="reglamento-sugerencia-ok" class="bien"></div>'; var cuerpo = t.querySelector('.reglamento-cuerpo');
   if (!cuerpo) { cuerpo = document.createElement('div'); cuerpo.className = 'reglamento-cuerpo'; t.appendChild(cuerpo); }
   cuerpo.innerHTML = html; cargarReglamentoWeb_();
 }
@@ -1354,7 +1354,7 @@ function listaMascotas_(lista, propias) {
 function pintarMascotasCasa_(d) {
   var t = tarjetaRonda_('vista-casa', 'casa-mascotas', 'Mis mascotas');
   if (!t) return;
-  var html = '<label>Nombre</label><input id="masc-nombre" type="text"><label>Tipo</label><select id="masc-tipo"><option>Perro</option><option>Gato</option><option>Otro</option></select><label>Raza</label><input id="masc-raza" type="text"><label>Foto (opcional)</label><input id="masc-foto" type="file" accept="image/*"><div style="height:10px"></div><button onclick="registrarMascota()">Registrar mascota</button><div id="masc-ok" class="bien"></div>';
+  var html = '<label>Nombre</label><input id="masc-nombre" type="text"><label>Tipo</label><select id="masc-tipo"><option>Perro</option><option>Gato</option><option>Otro</option></select><label>Raza</label><input id="masc-raza" type="text"><label>Foto (opcional)</label><input id="masc-foto" type="file" accept="image/*"><div style="height:10px"></div><button class="btn-guardar" onclick="registrarMascota()">Registrar mascota</button><div id="masc-ok" class="bien"></div>';
   html += '<div id="masc-lista">' + listaMascotas_((d.mascotas || []), true) + '</div>';
   html += '<div style="height:14px"></div><div class="pet-social"><div class="ps-cabecera"><img src="petsocial-icono.png" alt=""><div><div class="ps-titulo">Pet Social</div><div class="ps-sub">Likes, comentarios y amistades entre las mascotas de la privada</div></div></div><div id="ps-casa-lista"><button type="button" onclick="cargarPetSocialCasa_()">💛 Entrar a Pet Social</button></div></div>';
   var cuerpo = t.querySelector('.ronda-cuerpo');
@@ -1643,7 +1643,7 @@ function pintarSubidorTickets_() {
     + '<label>Foto del ticket</label><label class="btn-archivo" for="ticket-foto">📷 Elegir la foto</label> <span id="ticket-foto-nombre" class="chiquito">Sin archivo seleccionado</span><input id="ticket-foto" class="archivo-oculto" type="file" accept="image/*" onchange="nombreArchivoTicket_(this, ' + "'ticket-foto-nombre'" + ')">'
     + '<label>Foto de lo comprado (opcional)</label><label class="btn-archivo" for="ticket-foto-articulo">📷 Elegir la foto</label> <span id="ticket-foto-articulo-nombre" class="chiquito">Sin archivo seleccionado</span><input id="ticket-foto-articulo" class="archivo-oculto" type="file" accept="image/*" onchange="nombreArchivoTicket_(this, ' + "'ticket-foto-articulo-nombre'" + ')">'
     + '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="ticket-partida" type="checkbox" checked style="width:auto;flex:none"><label for="ticket-partida" style="margin:0">Registrar el gasto en el reporte del mes (Partidas)</label></div>'
-    + '<div style="height:10px"></div><button onclick="subirTicketFront()">Subir ticket</button><div id="ticket-ok" class="bien"></div>'
+    + '<div style="height:10px"></div><button class="btn-guardar" onclick="subirTicketFront()">Subir ticket</button><div id="ticket-ok" class="bien"></div>'
     + '<h4>Tickets registrados</h4>'
     + '<label>Año</label><select id="ticket-anio" onchange="cambiarAnioTickets_()"></select>'
     + '<label>Mes</label><select id="ticket-mes" onchange="cargarTicketsConsulta_()"></select>'
@@ -1764,25 +1764,120 @@ function mesClave_(fecha) {
   return '';
 }
 var adminPalapa_ = [];
-function poblarFiltroPalapaAdmin_() {
-  var sel = document.getElementById('palapa-filtro-mes');
-  if (!sel) return;
+var mesesPalapaAdmin_ = [];
+function poblarFiltrosPalapaAdmin_() {
+  var selA = document.getElementById('palapa-filtro-anio');
+  if (!selA) return;
   var meses = [];
   adminPalapa_.forEach(function (p) { var m = mesClave_(p.fecha); if (m && meses.indexOf(m) < 0) meses.push(m); });
   meses.sort().reverse();
-  var h = new Date();
-  var actual = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0');
-  var elegido = meses.indexOf(actual) >= 0 ? actual : (meses[0] || '');
-  sel.innerHTML = '<option value="">Todos</option>' + meses.map(function (m) { return '<option value="' + m + '"' + (m === elegido ? ' selected' : '') + '>' + esc(nombreMes(m)) + '</option>'; }).join('');
+  mesesPalapaAdmin_ = meses;
+  var anios = [];
+  meses.forEach(function (m) { var a = m.slice(0, 4); if (anios.indexOf(a) < 0) anios.push(a); });
+  var hoy = new Date();
+  var anioActual = String(hoy.getFullYear());
+  var anioPrev = selA.value || '';
+  var anioElegido = anios.indexOf(anioPrev) >= 0 ? anioPrev : (anios.indexOf(anioActual) >= 0 ? anioActual : (anios[0] || anioActual));
+  selA.innerHTML = anios.map(function (a) { return '<option value="' + a + '"' + (a === anioElegido ? ' selected' : '') + '>' + a + '</option>'; }).join('');
+  poblarMesesPalapaAdmin_();
 }
+function poblarMesesPalapaAdmin_() {
+  var selA = document.getElementById('palapa-filtro-anio');
+  var selM = document.getElementById('palapa-filtro-mes');
+  if (!selA || !selM) return;
+  var anio = selA.value;
+  var meses = mesesPalapaAdmin_.filter(function (m) { return m.slice(0, 4) === anio; });
+  var hoy = new Date();
+  var mesActual = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2);
+  var previo = selM.value || '';
+  var elegido = meses.indexOf(previo) >= 0 ? previo : (meses.indexOf(mesActual) >= 0 ? mesActual : (meses[0] || ''));
+  selM.innerHTML = meses.map(function (m) { return '<option value="' + m + '"' + (m === elegido ? ' selected' : '') + '>' + esc(nombreMes(m)) + '</option>'; }).join('');
+}
+function cambiarAnioPalapaAdmin_() { poblarMesesPalapaAdmin_(); pintarListaPalapaAdmin_(); }
+function mesPalapaAdmin_() { var s = document.getElementById('palapa-filtro-mes'); return s ? s.value : ''; }
+function claveDiaPalapa_(f) {
+  var s = String(f || '');
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var d = (f instanceof Date) ? f : new Date(f);
+  if (isNaN(d.getTime())) return s.slice(0, 10);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function filaPalapaHtml_(p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · Casa ' + esc(p.casa) + ' — ' + esc(p.evento) + ' <span class="pastilla ' + (p.estado === 'Solicitada' ? 'pend' : 'ok') + '">' + esc(p.estado) + '</span>' + (p.estado === 'Solicitada' ? '<br><button onclick="confirmarPalapa(' + p.fila + ', \'Confirmada\', this)">Confirmar</button> <button class="secundario" onclick="confirmarPalapa(' + p.fila + ', \'Rechazada\', this)">Rechazar</button>' : '') + '</div>'; }
 function pintarListaPalapaAdmin_() {
-  var sel = document.getElementById('palapa-filtro-mes');
   var el = document.getElementById('palapa-lista');
   if (!el) return;
-  var mes = sel ? sel.value : '';
-  var lista = adminPalapa_.filter(function (p) { return !mes || mesClave_(p.fecha) === mes; }).slice().reverse();
-  if (!lista.length) { el.innerHTML = '<p class="chiquito">Sin eventos de palapa en ese mes.</p>'; return; }
-  el.innerHTML = lista.map(function (p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · Casa ' + esc(p.casa) + ' — ' + esc(p.evento) + ' <span class="pastilla ' + (p.estado === 'Solicitada' ? 'pend' : 'ok') + '">' + esc(p.estado) + '</span>' + (p.estado === 'Solicitada' ? '<br><button onclick="confirmarPalapa(' + p.fila + ', \'Confirmada\', this)">Confirmar</button> <button class="secundario" onclick="confirmarPalapa(' + p.fila + ', \'Rechazada\', this)">Rechazar</button>' : '') + '</div>'; }).join('');
+  var mes = mesPalapaAdmin_();
+  var delMes = adminPalapa_.filter(function (p) { return !mes || mesClave_(p.fecha) === mes; });
+  var activas = delMes.filter(function (p) { return p.estado !== 'Rechazada' && p.estado !== 'Cancelada'; }).slice().reverse();
+  el.innerHTML = activas.length ? activas.map(filaPalapaHtml_).join('') : '<p class="chiquito">Sin eventos de palapa en ese mes.</p>';
+  pintarBorradorPalapaAdmin_(delMes);
+  var cal = document.getElementById('palapa-cal-admin');
+  if (cal && cal.style.display !== 'none') pintarCalendarioPalapaAdmin_();
+}
+function pintarBorradorPalapaAdmin_(delMes) {
+  var cont = document.getElementById('palapa-borrador');
+  if (!cont) return;
+  var borrador = (delMes || []).filter(function (p) { return p.estado === 'Rechazada' || p.estado === 'Cancelada'; }).slice().reverse();
+  if (!borrador.length) { cont.innerHTML = ''; return; }
+  cont.innerHTML = '<h4 style="color:#fff;margin-top:16px">Borrador de eventos (' + borrador.length + ')</h4>'
+    + '<p class="chiquito">Los eventos rechazados o cancelados no se borran: quedan aquí como antecedente.</p>'
+    + borrador.map(function (p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · Casa ' + esc(p.casa) + ' — ' + esc(p.evento) + ' <span class="pastilla">' + esc(p.estado) + '</span><br><button class="secundario" onclick="reactivarPalapa_(' + p.fila + ', this)">Reactivar</button></div>'; }).join('');
+}
+function alternarCalendarioPalapaAdmin_(btn) {
+  var cal = document.getElementById('palapa-cal-admin');
+  if (!cal) return;
+  var mostrar = cal.style.display === 'none';
+  cal.style.display = mostrar ? '' : 'none';
+  if (btn) btn.textContent = mostrar ? 'Ocultar calendario' : 'Mostrar calendario';
+  if (mostrar) pintarCalendarioPalapaAdmin_();
+}
+function pintarCalendarioPalapaAdmin_() {
+  var cal = document.getElementById('palapa-cal-admin');
+  if (!cal) return;
+  var mes = mesPalapaAdmin_();
+  var hoy = new Date();
+  var anio = mes ? Number(mes.slice(0, 4)) : hoy.getFullYear();
+  var mesNum = mes ? Number(mes.slice(5, 7)) - 1 : hoy.getMonth();
+  var porDia = {};
+  adminPalapa_.forEach(function (p) {
+    if (p.estado !== 'Confirmada') return;
+    var k = claveDiaPalapa_(p.fecha);
+    if (!porDia[k]) porDia[k] = [];
+    porDia[k].push(p);
+  });
+  var primerDia = new Date(anio, mesNum, 1);
+  var diasMes = new Date(anio, mesNum + 1, 0).getDate();
+  var inicio = (primerDia.getDay() + 6) % 7;
+  var claveHoy = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+  var semana = [['LUNES', 'LUN'], ['MARTES', 'MAR'], ['MIÉRCOLES', 'MIÉ'], ['JUEVES', 'JUE'], ['VIERNES', 'VIE'], ['SÁBADO', 'SÁB'], ['DOMINGO', 'DOM']];
+  var h = '<div class="calva"><div class="calva-banda"><img src="logo.png" alt="Villa Arico"><div><div class="va">VILLA ARICO</div><div class="tit">Palapa · ' + esc(nombreMes(anio + '-' + ('0' + (mesNum + 1)).slice(-2))) + '</div></div></div>'
+    + '<div class="calva-sem">' + semana.map(function (d, ix) { return '<div' + (ix === 6 ? ' class="dom"' : '') + '><span class="largo">' + d[0] + '</span><span class="corto">' + d[1] + '</span></div>'; }).join('') + '</div>'
+    + '<div class="calva-grid">';
+  function celda_(diaNum, clave, fuera, dow) {
+    var c = '<div class="calva-dia' + (fuera ? ' fuera' : '') + (dow === 0 ? ' dom' : '') + (clave === claveHoy ? ' hoy' : '') + '"><div class="num">' + diaNum + '</div>';
+    (porDia[clave] || []).forEach(function (p) {
+      if (/mantenimiento/i.test(String(p.evento || ''))) c += '<div class="calva-chip chip-mantto">🔧 ' + esc(p.evento) + '</div>';
+      else c += '<div class="calva-chip chip-palapa">Casa ' + esc(p.casa) + ' · ' + esc(p.evento) + '</div>';
+    });
+    return c + '</div>';
+  }
+  var diasPrev = new Date(anio, mesNum, 0).getDate();
+  for (var i = inicio - 1; i >= 0; i--) {
+    var dPrev = diasPrev - i;
+    var fPrev = new Date(anio, mesNum - 1, dPrev);
+    h += celda_(dPrev, claveDiaPalapa_(fPrev), true, fPrev.getDay());
+  }
+  for (var d = 1; d <= diasMes; d++) {
+    var fD = new Date(anio, mesNum, d);
+    h += celda_(d, claveDiaPalapa_(fD), false, fD.getDay());
+  }
+  var resto = (7 - ((inicio + diasMes) % 7)) % 7;
+  for (var j = 1; j <= resto; j++) {
+    var fSig = new Date(anio, mesNum + 1, j);
+    h += celda_(j, claveDiaPalapa_(fSig), true, fSig.getDay());
+  }
+  h += '</div></div>';
+  cal.innerHTML = h;
 }
 var adminHallazgos_ = [];
 function poblarFiltroHallazgosAdmin_() {
@@ -1929,7 +2024,7 @@ function pintarManttoPalapa_(palapa) {
     + '<label>Fecha</label><input id="mantto-fecha" type="date">'
     + '<label>Motivo</label><select id="mantto-motivo"><option>Pintado</option><option>Reparación</option><option>Limpieza profunda</option><option>Mantenimiento general</option><option>Otro</option></select>'
     + '<label>Otro motivo (si aplica)</label><input id="mantto-otro" type="text">'
-    + '<div style="height:10px"></div><button onclick="bloquearManttoPalapa_()">Bloquear por mantenimiento</button>';
+    + '<div style="height:10px"></div><button class="btn-guardar" onclick="bloquearManttoPalapa_()">Bloquear por mantenimiento</button>';
   if (bloqueados.length) {
     html += '<div>' + bloqueados.map(function (p) { return '<div class="fila"><b>' + formatoFechaAmigable_(p.fecha) + '</b> · ' + esc(p.evento) + '<br><button class="secundario" onclick="desbloquearManttoPalapa_(\'' + fechaClaveFront_(p.fecha) + '\')">Desbloquear</button></div>'; }).join('') + '</div>';
   }
@@ -2023,7 +2118,7 @@ function cargarExpediente_() {
 }
 function reciboControl_(m) {
   if (m.urlRecibo) return '<a href="' + esc(m.urlRecibo) + '" target="_blank" rel="noopener">📎 Ver recibo firmado</a>';
-  return '<label class="chiquito">Recibo firmado (foto o PDF) <input type="file" id="nomina-recibo-' + m.id + '" accept="image/*,.pdf" style="width:auto"></label> <button type="button" onclick="subirReciboExp_(this, ' + m.id + ')">Subir recibo</button>';
+  return '<label class="chiquito">Recibo firmado (foto o PDF) <input type="file" id="nomina-recibo-' + m.id + '" accept="image/*,.pdf" style="width:auto"></label> <button class="btn-guardar" type="button" onclick="subirReciboExp_(this, ' + m.id + ')">Subir recibo</button>';
 }
 function subirReciboExp_(btn, id) {
   var input = document.getElementById('nomina-recibo-' + id);
@@ -2507,7 +2602,7 @@ function pintarAdminExtraordinarios_(d) {
   if (!t) return;
   var c = t.querySelector('.ronda-cuerpo');
   if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
-  var html = '<label>Casa</label><input id="ext-casa" type="text"><label>Fecha</label><input id="ext-fecha" type="date"><label>Concepto</label><input id="ext-concepto" type="text"><label>Monto</label><input id="ext-monto" type="number" step="0.01"><div style="height:10px"></div><button onclick="crearExtraordinario()">Crear extraordinario</button><div id="ext-ok" class="bien"></div>';
+  var html = '<label>Casa</label><input id="ext-casa" type="text"><label>Fecha</label><input id="ext-fecha" type="date"><label>Concepto</label><input id="ext-concepto" type="text"><label>Monto</label><input id="ext-monto" type="number" step="0.01"><div style="height:10px"></div><button class="btn-guardar" onclick="crearExtraordinario()">Crear extraordinario</button><div id="ext-ok" class="bien"></div>';
   html += '<div>' + (d.extraordinarios || []).map(function (x) { return '<div class="fila"><b>Casa ' + esc(x.casa) + '</b> · ' + esc(x.concepto) + '<br><span class="chiquito">' + formatoFechaAmigable_(x.fecha) + ' · ' + dinero(x.monto) + ' · ' + (x.estado === 'Acumulado' ? '<span class="etiqueta ext">Acumulado · cuenta aparte</span>' : esc(x.estado)) + '</span>' + (x.estado === 'Pendiente' ? '<button data-fila="' + x.fila + '" onclick="marcarExtraordinario(this)">Marcar pagado</button>' : '') + '</div>'; }).join('') + '</div>';
   c.innerHTML = html;
 }
@@ -2524,7 +2619,7 @@ function pintarAdminFacturas_(d) {
   var c = t.querySelector('.ronda-cuerpo');
   if (!c) { c = document.createElement('div'); c.className = 'ronda-cuerpo'; t.appendChild(c); }
   adminFacturas_ = d.facturas || [];
-  var html = '<label>Casa</label><input id="fac-casa" type="text"><label>Mes</label><input id="fac-mes" type="month"><label>Concepto</label><input id="fac-concepto" type="text"><label>URL del PDF</label><input id="fac-pdf" type="text"><label>URL del XML</label><input id="fac-xml" type="text"><div style="height:10px"></div><button onclick="registrarFactura()">Registrar factura</button><div id="fac-ok" class="bien"></div>';
+  var html = '<label>Casa</label><input id="fac-casa" type="text"><label>Mes</label><input id="fac-mes" type="month"><label>Concepto</label><input id="fac-concepto" type="text"><label>URL del PDF</label><input id="fac-pdf" type="text"><label>URL del XML</label><input id="fac-xml" type="text"><div style="height:10px"></div><button class="btn-guardar" onclick="registrarFactura()">Registrar factura</button><div id="fac-ok" class="bien"></div>';
   html += '<h4>Facturas registradas</h4><label>Mes</label><select id="fac-filtro-mes" onchange="pintarListaFacturasAdmin_(true)"></select><label>Casa</label><select id="fac-filtro-casa" onchange="pintarListaFacturasAdmin_()"></select><div id="fac-lista"></div>';
   c.innerHTML = html;
   poblarFiltroFacturasAdmin_();
@@ -2583,8 +2678,71 @@ function elegirProyectoAdmin(id) {
   pintarProyectosAdmin(adminProyectos_);
 }
 
+var accesosTodos_ = null;
 function pintarAccesos(accesos) {
   var el = document.getElementById('admin-accesos');
+  if (!el) return;
+  if (accesos && !Array.isArray(accesos)) accesosTodos_ = accesos;
+  if (!document.getElementById('accesos-filtros')) {
+    el.innerHTML = '<div id="accesos-filtros"><label>Año</label><select id="accesos-anio" onchange="cambiarAnioAccesos_()"></select><label>Mes</label><select id="accesos-mes" onchange="aplicarFiltroAccesos_()"></select></div><div id="accesos-resumen"></div>';
+    poblarAniosAccesos_();
+  }
+  var selM = document.getElementById('accesos-mes');
+  if (selM && selM.value) aplicarFiltroAccesos_();
+  else pintarResumenAccesos_(accesosTodos_);
+}
+function mesesAccesosDisponibles_() {
+  var meses = [];
+  var d = new Date(2026, 10, 1);
+  var hoy = new Date();
+  var tope = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  while (d <= tope) {
+    meses.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2));
+    d.setMonth(d.getMonth() + 1);
+  }
+  return meses.reverse();
+}
+function poblarAniosAccesos_() {
+  var selA = document.getElementById('accesos-anio');
+  if (!selA) return;
+  var anios = [];
+  mesesAccesosDisponibles_().forEach(function (m) { var a = m.slice(0, 4); if (anios.indexOf(a) < 0) anios.push(a); });
+  var previo = selA.value || '';
+  var elegido = anios.indexOf(previo) >= 0 ? previo : (anios[0] || '');
+  selA.innerHTML = anios.map(function (a) { return '<option value="' + a + '"' + (a === elegido ? ' selected' : '') + '>' + a + '</option>'; }).join('');
+  poblarMesesAccesos_();
+}
+function poblarMesesAccesos_() {
+  var selA = document.getElementById('accesos-anio');
+  var selM = document.getElementById('accesos-mes');
+  if (!selA || !selM) return;
+  var meses = mesesAccesosDisponibles_().filter(function (m) { return m.slice(0, 4) === selA.value; });
+  var previo = selM.value || '';
+  var opciones = ['<option value=""' + (previo === '' ? ' selected' : '') + '>Todo el histórico</option>']
+    .concat(meses.map(function (m) { return '<option value="' + m + '"' + (m === previo ? ' selected' : '') + '>' + esc(nombreMes(m)) + '</option>'; }));
+  if (meses.length) opciones.push('<option value="' + selA.value + '"' + (previo === selA.value ? ' selected' : '') + '>Todo el año</option>');
+  selM.innerHTML = opciones.join('');
+}
+function cambiarAnioAccesos_() {
+  var selM = document.getElementById('accesos-mes');
+  if (selM) selM.value = '';
+  poblarMesesAccesos_();
+  aplicarFiltroAccesos_();
+}
+function aplicarFiltroAccesos_() {
+  var selM = document.getElementById('accesos-mes');
+  var periodo = selM ? selM.value : '';
+  if (!periodo) { pintarResumenAccesos_(accesosTodos_); return; }
+  var cont = document.getElementById('accesos-resumen');
+  if (cont) cont.innerHTML = '<p class="chiquito">Cargando…</p>';
+  apprico.accesosPeriodo(sesion.token, periodo).then(function (r) {
+    pintarResumenAccesos_((r && r.data) || null);
+  }).catch(function () {
+    if (cont) cont.innerHTML = '<p class="chiquito">No se pudieron cargar los accesos de ese periodo.</p>';
+  });
+}
+function pintarResumenAccesos_(accesos) {
+  var el = document.getElementById('accesos-resumen') || document.getElementById('admin-accesos');
   if (!el) return;
   if (!accesos) { el.innerHTML = '<p class="chiquito">Sin datos de accesos.</p>'; return; }
   if (Array.isArray(accesos)) {
@@ -2614,6 +2772,7 @@ function pintarListaProyectosAdmin(proyectos) {
 
 function pintarProyectosAdmin(proyectos) {
   cargarClasesProyectos_(function () {});
+  cargarVentanasVotacion_(function () {});
   adminProyectos_ = (proyectos || []).filter(function (p) { return !esPagoExtraFront_(p.id); });
   var el = document.getElementById('admin-proyectos');
   if (!el) return;
@@ -2625,20 +2784,24 @@ function pintarProyectosAdmin(proyectos) {
   if (!p) p = lista[0];
   var html = '<div class="fila"><b>' + esc(p.titulo) + '</b> <span class="etiqueta">' + esc(faseProyecto_(p.estado)) + '</span><br>' + esc(p.descripcion) + '<br><span class="chiquito">Mínimo: ' + esc(p.minimo) + ' casas · Alta: ' + esc(p.fechaAlta) + (p.fechaCierre ? ' · Cierre: ' + esc(p.fechaCierre) : '') + (p.requiereMantenimiento ? ' · Requiere mantenimiento: ' + esc(p.requiereMantenimiento) : '') + '</span>';
   if (p.estado === 'proximo') {
-    html += '<br><button onclick="abrirVotacion(' + p.id + ')">Abrir votación</button>';
+    html += '<br><label>La votación cierra el</label><input id="vot-fin-' + p.id + '" type="date" value="' + fechaEnNDias_(7) + '"><br><button class="btn-guardar" onclick="abrirVotacionVentanaFront_(' + p.id + ')">Abrir votación</button>';
+  }
+  if (p.estado === 'votacion') {
+    html += seguimientoVotacionHtml_(p);
   }
   if (p.estado === 'cotizaciones') {
     html += '<br><h3>Cotizaciones</h3>';
     ['A', 'B', 'C'].forEach(function (letra) {
       html += '<label>Proveedor ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-proveedor" type="text"><label>Descripción ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-descripcion" type="text"><label>Precio ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-precio" type="number"><label>Tiempos ' + letra + '</label><input id="cot-' + p.id + '-' + letra + '-tiempos" type="text"><button class="btn-guardar" onclick="guardarCotizacion(' + p.id + ', \'' + letra + '\')"><img src="guardar-icono.png" alt="">Guardar cotización ' + letra + '</button>';
     });
-    html += '<br><button onclick="abrirVotacionProveedor(' + p.id + ')">Abrir votación de proveedores</button>';
+    html += '<br><label>La votación cierra el</label><input id="vot-fin-prov-' + p.id + '" type="date" value="' + fechaEnNDias_(7) + '"><br><button class="btn-guardar" onclick="abrirVotacionProveedorVentanaFront_(' + p.id + ')">Abrir votación de proveedores</button>';
   }
   if (p.estado === 'votacion_proveedor') {
-    html += '<br><span class="chiquito">Votación de proveedor en curso.</span><br><button onclick="cerrarProyecto(' + p.id + ')">Cerrar proyecto</button>';
+    html += seguimientoProveedorHtml_(p);
+    html += '<br><button class="btn-guardar" onclick="cerrarProyecto(' + p.id + ')">Cerrar proyecto</button>';
   }
   if (p.estado === 'aprobado') {
-    html += '<br><span class="chiquito">Ganador: ' + esc(p.ganador) + '</span>'; html += '<br><button onclick=\"terminarProyectoFront(' + p.id + ')\">✔ Marcar terminado</button>';
+    html += '<br><span class="chiquito">Ganador: ' + esc(p.ganador) + '</span>'; html += '<br><button class=\"btn-guardar\" onclick=\"terminarProyectoFront(' + p.id + ')\">✔ Marcar terminado</button>';
   }
   var cots = p.cotizaciones || [];
   if (cots.length) {
@@ -2649,6 +2812,85 @@ function pintarProyectosAdmin(proyectos) {
   html += '</div>';
   el.innerHTML = html;
   pintarListaProyectosAdmin(lista);
+}
+
+var ventanasVotacion_ = null;
+function cargarVentanasVotacion_(seguir) {
+  if (ventanasVotacion_) { seguir(); return; }
+  apprico.ventanasVotacion(sesion.token).then(function (r) {
+    ventanasVotacion_ = (r && r.data && r.data.ventanas) || {};
+    if (typeof adminProyectos_ !== 'undefined' && adminProyectos_ && adminProyectos_.length) pintarProyectosAdmin(adminProyectos_);
+    if (typeof proyectosCasa_ !== 'undefined' && proyectosCasa_ && proyectosCasa_.length) pintarProyectosCasa(proyectosCasa_);
+    seguir();
+  }).catch(function () { ventanasVotacion_ = {}; seguir(); });
+}
+function fechaEnNDias_(n) {
+  var d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function diasParaVentana_(iso) {
+  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  var f = new Date(iso + 'T00:00:00');
+  if (isNaN(f.getTime())) return null;
+  return Math.round((f - hoy) / 86400000);
+}
+function lineaVentana_(id) {
+  var fin = ventanasVotacion_ && ventanasVotacion_[id];
+  if (!fin) return '<br><span class="chiquito">Ventana de votación: sin fecha de cierre registrada.</span>';
+  var dias = diasParaVentana_(fin);
+  var estado = dias === null ? '' : (dias > 0 ? ' · quedan ' + dias + (dias === 1 ? ' día' : ' días') : (dias === 0 ? ' · hoy es el último día' : ' · la ventana venció'));
+  return '<br><span class="chiquito">Ventana de votación: cierra el ' + esc(formatoFechaAmigable_(fin)) + estado + '</span>';
+}
+function ventanaVencida_(id) {
+  var fin = ventanasVotacion_ && ventanasVotacion_[id];
+  if (!fin) return false;
+  var dias = diasParaVentana_(fin);
+  return dias !== null && dias < 0;
+}
+function seguimientoVotacionHtml_(p) {
+  var si = Number(p.si || 0), no = Number(p.no || 0), req = Number(p.requeridos || p.minimo || 0);
+  var h = '<br><h3>Seguimiento de la votación</h3>'
+    + '<span class="chiquito">Sí: ' + si + ' · No: ' + no + ' · Van ' + (si + no) + ' de 22 casas · Mínimo: ' + req + ' casas por el sí</span>'
+    + (si >= req ? '<br><span class="chiquito">Ya alcanzó el mínimo de votos por el sí.</span>' : '<br><span class="chiquito">Faltan ' + (req - si) + ' votos por el sí para el mínimo.</span>')
+    + lineaVentana_(p.id);
+  var vpc = p.votosPorCasa || {};
+  var casas = Object.keys(vpc);
+  if (casas.length) {
+    h += '<br><span class="chiquito">Ya votaron: ' + casas.map(function (c) {
+      var v = vpc[c];
+      return 'Casa ' + esc(c) + (typeof v === 'string' && v ? ': ' + (v === 'si' ? 'Sí' : (v === 'no' ? 'No' : esc(v))) : '');
+    }).join(' · ') + '</span>';
+  }
+  return h;
+}
+function seguimientoProveedorHtml_(p) {
+  var vp = p.votosProveedor || {};
+  var a = Number(vp.A || 0), b = Number(vp.B || 0), c = Number(vp.C || 0);
+  return '<br><h3>Seguimiento de la votación</h3>'
+    + '<span class="chiquito">Proveedor A: ' + a + ' votos · B: ' + b + ' · C: ' + c + ' · Van ' + (a + b + c) + ' de 22 casas</span>'
+    + lineaVentana_(p.id);
+}
+function abrirVotacionVentanaFront_(id) {
+  if (!bloquearEnvio_(botonClic_())) return;
+  var inp = document.getElementById('vot-fin-' + id);
+  var fecha = inp ? inp.value : '';
+  if (!fecha) { mostrarAviso('admin-proyectos-ok', 'Elige la fecha en que cierra la votación.'); return; }
+  google.script.run.withSuccessHandler(function () {
+    ventanasVotacion_ = null;
+    mostrarAviso('admin-proyectos-ok', 'Votación abierta hasta el ' + formatoFechaAmigable_(fecha) + '.');
+    cargarAdmin();
+  }).withFailureHandler(function (e) { mostrarAviso('admin-proyectos-ok', 'No se pudo abrir: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).abrirVotacionVentana(sesion.token, id, fecha);
+}
+function abrirVotacionProveedorVentanaFront_(id) {
+  if (!bloquearEnvio_(botonClic_())) return;
+  var inp = document.getElementById('vot-fin-prov-' + id);
+  var fecha = inp ? inp.value : '';
+  if (!fecha) { mostrarAviso('admin-proyectos-ok', 'Elige la fecha en que cierra la votación.'); return; }
+  google.script.run.withSuccessHandler(function () {
+    ventanasVotacion_ = null;
+    mostrarAviso('admin-proyectos-ok', 'Votación de proveedores abierta hasta el ' + formatoFechaAmigable_(fecha) + '.');
+    cargarAdmin();
+  }).withFailureHandler(function (e) { mostrarAviso('admin-proyectos-ok', 'No se pudo abrir: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).abrirVotacionProveedorVentana(sesion.token, id, fecha);
 }
 
 function crearProyecto() {
@@ -2727,7 +2969,7 @@ function cerrarProyecto(id) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <label>Mensaje</label>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            <textarea id="buzon-mensaje"></textarea>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div style="height:10px"></div>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       <button onclick="enviarBuzon()">Enviar al buzón</button>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       <button class="btn-guardar" onclick="enviarBuzon()">Enviar al buzón</button>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              <div id="buzon-ok" class="bien"></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <h3 style="color:#fff">Tus mensajes</h3>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <div id="casa-buzon"></div>
@@ -2814,7 +3056,7 @@ function cerrarProyecto(id) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <label>Evento</label>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <select id="palapa-evento"><option>Asamblea</option><option>Evento Familiar</option><option>Mantenimiento</option></select>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <div style="height:10px"></div>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           <button onclick="solicitarPalapa()">Enviar solicitud</button>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           <button class="btn-guardar" onclick="solicitarPalapa()">Enviar solicitud</button>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div id="palapa-ok" class="bien"></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
@@ -2876,7 +3118,7 @@ Domingo · descanso</p>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <label>Detalle (si se entregó con otro vecino, ¿con quién?)</label>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <input id="paq-detalle" type="text">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <div style="height:10px"></div>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           <button onclick="registrarPaquete()">Registrar paquete</button>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           <button class="btn-guardar" onclick="registrarPaquete()">Registrar paquete</button>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <div id="paq-ok" class="bien"></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
@@ -2932,7 +3174,7 @@ Domingo · descanso</p>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <div class="tarjeta">
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            <h2>Bitácora de Caseta</h2>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 <div id="admin-bitacora"></div></div><div class="tarjeta"><h2>Proyectos</h2><h3>Nuevo proyecto</h3><label>Título</label><input id="proy-titulo" type="text"><label>Descripción</label><textarea id="proy-descripcion"></textarea><label>Mínimo de casas para aceptar el proyecto</label><input id="proy-minimo" type="number" min="1" max="22"><label>¿Requerirá mantenimientos a futuro?</label><select id="proy-mantenimiento" onchange="document.getElementById('proy-mantto-extra').classList.toggle('oculto', this.value!=='si')"><option value="no">No</option><option value="si">Sí</option></select><div id="proy-mantto-extra" class="oculto"><label>¿Cada cuántos meses es el mantenimiento?</label><input id="proy-periodicidad" type="number" min="1"><label>Costo estimado de cada mantenimiento</label><input id="proy-costo" type="number" min="0" step="any"><label>¿Cómo se cubrirá el mantenimiento?</label><select id="proy-cobertura"><option value="mensualidad">Se suma a las mensualidades (fondo mensual por casa)</option><option value="extraordinaria">Con cuota extraordinaria cuando toque</option></select></div><label>¿Llevará pago extraordinario?</label><select id="proy-extraordinario"><option value="no">No</option><option value="si">Sí</option></select><div style="height:10px"></div><button onclick="crearProyecto()">Crear proyecto</button><div id="admin-proyectos-ok" class="bien"></div><div id="admin-proyectos"></div><h3>Listado de proyectos</h3><div id="admin-proyectos-lista"></div></div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 <div id="admin-bitacora"></div></div><div class="tarjeta"><h2>Proyectos</h2><h3>Nuevo proyecto</h3><label>Título</label><input id="proy-titulo" type="text"><label>Descripción</label><textarea id="proy-descripcion"></textarea><label>Mínimo de casas para aceptar el proyecto</label><input id="proy-minimo" type="number" min="1" max="22"><label>¿Requerirá mantenimientos a futuro?</label><select id="proy-mantenimiento" onchange="document.getElementById('proy-mantto-extra').classList.toggle('oculto', this.value!=='si')"><option value="no">No</option><option value="si">Sí</option></select><div id="proy-mantto-extra" class="oculto"><label>¿Cada cuántos meses es el mantenimiento?</label><input id="proy-periodicidad" type="number" min="1"><label>Costo estimado de cada mantenimiento</label><input id="proy-costo" type="number" min="0" step="any"><label>¿Cómo se cubrirá el mantenimiento?</label><select id="proy-cobertura"><option value="mensualidad">Se suma a las mensualidades (fondo mensual por casa)</option><option value="extraordinaria">Con cuota extraordinaria cuando toque</option></select></div><label>¿Llevará pago extraordinario?</label><select id="proy-extraordinario"><option value="no">No</option><option value="si">Sí</option></select><div style="height:10px"></div><button class="btn-guardar" onclick="crearProyecto()">Crear proyecto</button><div id="admin-proyectos-ok" class="bien"></div><div id="admin-proyectos"></div><h3>Listado de proyectos</h3><div id="admin-proyectos-lista"></div></div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <p class="version" onclick="abrirAcercaApprico_()" title="Acerca de Apprico" style="cursor:pointer"><img src="apprico-marca.png?v=2" alt="Apprico" style="height:17px;width:auto;vertical-align:-3px;margin-right:5px;opacity:.92">Apprico · Ver. Beta 2</p>
@@ -3688,6 +3930,7 @@ function pintarBannerVoto_(proyectos) {
 }
 function pintarProyectosCasa(proyectos) {
   cargarClasesProyectos_(function () {});
+  cargarVentanasVotacion_(function () {});
   proyectosCasa_ = (proyectos || []).filter(function (p) { return !esPagoExtraFront_(p.id); });
   var anclaPC = document.getElementById('casa-proyectos');
   if (anclaPC && !document.getElementById('casa-pagos-extra')) { var dv = document.createElement('div'); dv.id = 'casa-pagos-extra'; anclaPC.parentNode.insertBefore(dv, anclaPC.nextSibling); }
@@ -3726,7 +3969,12 @@ function detalleProyectoCasa_(p) {
     html += '<br><span class="chiquito">La votación aún no abre.</span>';
   }
   if (p.estado === 'votacion') {
-    html += '<br><span class="chiquito">Tu voto actual: ' + (p.miVotoAprobacion ? (p.miVotoAprobacion === 'si' ? 'Sí' : 'No') : 'aún no votas') + '</span><br><button onclick="votarAprobacion(' + p.id + ', \'si\')">Sí, lo apruebo</button> <button class="secundario" onclick="votarAprobacion(' + p.id + ', \'no\')">No lo apruebo</button>';
+    html += lineaVentana_(p.id);
+    if (ventanaVencida_(p.id)) {
+      html += '<br><span class="chiquito">La ventana de votación ya cerró.</span>';
+    } else {
+      html += '<br><span class="chiquito">Tu voto actual: ' + (p.miVotoAprobacion ? (p.miVotoAprobacion === 'si' ? 'Sí' : 'No') : 'aún no votas') + '</span><br><button onclick="votarAprobacion(' + p.id + ', \'si\')">Sí, lo apruebo</button> <button class="secundario" onclick="votarAprobacion(' + p.id + ', \'no\')">No lo apruebo</button>';
+    }
   }
   if (p.estado === 'cotizaciones') {
     html += '<br><span class="chiquito">Tu voto: ' + (p.miVotoAprobacion ? (p.miVotoAprobacion === 'si' ? 'Sí' : 'No') : '—') + ' · La administración está reuniendo las cotizaciones.</span>';
@@ -3735,9 +3983,14 @@ function detalleProyectoCasa_(p) {
     html += '<br>' + p.cotizaciones.map(function (q) {
       return '<span class="chiquito">' + esc(q.letra) + ' · ' + esc(q.proveedor) + ' · ' + dinero(q.precio) + ' · ' + esc(q.tiempos) + ' · ' + q.votos + ' votos</span>';
     }).join('<br>');
+    html += lineaVentana_(p.id);
+    if (ventanaVencida_(p.id)) {
+      html += '<br><span class="chiquito">La ventana de votación ya cerró.</span>';
+    } else {
     html += '<br><span class="chiquito">Tu voto actual: ' + (p.miVotoProveedor || 'aún no votas') + '</span><br>' + ['A', 'B', 'C'].map(function (l) {
       return '<button onclick="votarProveedor(' + p.id + ', \'' + l + '\')">Votar ' + l + '</button>';
     }).join(' ');
+    }
   }
   if (p.estado === 'aprobado') {
     html += '<br><span class="chiquito">Aprobado · Ganador: ' + esc(p.ganador) + '</span>';
@@ -3906,6 +4159,19 @@ function confirmarPalapa(fila, accion, btn) {
     }).confirmarPalapa(sesion.token, Number(fila), accion);
   });
 }
+
+function reactivarPalapa_(fila, btn) {
+  conCandado(btn || botonClic_(), function (listo) {
+    google.script.run.withSuccessHandler(function (r) {
+      listo();
+      mostrarAviso('admin-palapa-ok', 'Evento reactivado: quedó como solicitud pendiente.');
+      cargarAdmin();
+    }).withFailureHandler(function (e) {
+      listo();
+      mostrarAviso('admin-palapa-ok', 'No se pudo reactivar: ' + (e && e.message ? e.message : 'intenta de nuevo.'));
+    }).reactivarPalapa(sesion.token, Number(fila));
+  });
+}
 function cargarAdmin() { if (!mesAdmin) mesAdmin = mesActual_(); mostrarCarga_(); var pendientesAdmin_ = 5; function listoAdmin_() { if (--pendientesAdmin_ === 0) cargarAdminDatos_(); } google.script.run.withSuccessHandler(function (r) { pagosDelMes_ = (r && r.pagos) || {}; listoAdmin_(); }).withFailureHandler(function () { pagosDelMes_ = {}; listoAdmin_(); }).pagosMes(sesion.token, mesAdmin); google.script.run.withSuccessHandler(function (sv) { serviciosCache_ = sv || null; listoAdmin_(); }).withFailureHandler(function () { serviciosCache_ = null; listoAdmin_(); }).datosServicios(sesion.token); google.script.run.withSuccessHandler(function (tk) { ticketsCacheAdmin_ = (tk && tk.tickets) || []; listoAdmin_(); }).withFailureHandler(function () { ticketsCacheAdmin_ = []; listoAdmin_(); }).datosTickets(sesion.token, ''); google.script.run.withSuccessHandler(function (nm) { nominaCacheAdmin_ = nm || null; listoAdmin_(); }).withFailureHandler(function () { nominaCacheAdmin_ = null; listoAdmin_(); }).datosNomina(sesion.token); google.script.run.withSuccessHandler(function (dh) { adminHallazgos_ = (dh && dh.hallazgos) || []; badgeHallazgosIntentos_ = 0; pintarBadgeHallazgos_(); listoAdmin_(); }).withFailureHandler(function () { adminHallazgos_ = []; listoAdmin_(); }).datosHallazgos(sesion.token); }
 function cargarAdminDatos_() { mostrarCarga_();
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           google.script.run.withSuccessHandler(function (d) { desbloquearBoton_(); ocultarCarga_();
@@ -3938,8 +4204,8 @@ pintarListaBuzonAdmin_();
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             var pa = document.getElementById('admin-palapa');
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 adminPalapa_ = d.palapa || [];
-pa.innerHTML = '<label>Mes</label><select id="palapa-filtro-mes" onchange="pintarListaPalapaAdmin_()"></select><div id="palapa-lista"></div>';
-poblarFiltroPalapaAdmin_();
+pa.innerHTML = '<label>Año</label><select id="palapa-filtro-anio" onchange="cambiarAnioPalapaAdmin_()"></select><label>Mes</label><select id="palapa-filtro-mes" onchange="pintarListaPalapaAdmin_()"></select><div style="margin:10px 0"><button type="button" class="btn-guardar" onclick="alternarCalendarioPalapaAdmin_(this)">Mostrar calendario</button></div><div id="palapa-cal-admin" style="display:none"></div><div id="palapa-lista"></div><div id="palapa-borrador"></div>';
+poblarFiltrosPalapaAdmin_();
 pintarListaPalapaAdmin_();
 var pm = document.getElementById('palapa-mantto'); if (!pm) { pm = document.createElement('div'); pm.id = 'palapa-mantto'; pa.appendChild(pm); }
 pintarManttoPalapa_(d.palapa);
@@ -4193,15 +4459,16 @@ pintarListaBitacoraAdmin_();
   var cargadoCasa = false, cargadoAdmin = false;
 
   function formHtml_() {
-    return '<div class="fila">'
+    return '<div id="prov-admin-lista"><p class="chiquito">Cargando…</p></div>'
+      + '<h3 style="color:#fff;margin-top:18px">Dar de alta un proveedor</h3>'
+      + '<div class="fila">'
       + '<label>Nombre del proveedor<br><input id="prov-nombre" type="text" style="width:100%"></label><br>'
       + '<label>Giro o servicio<br><input id="prov-giro" type="text" style="width:100%"></label><br>'
       + '<label>Persona de contacto<br><input id="prov-contacto" type="text" style="width:100%"></label><br>'
       + '<label>Teléfono<br><input id="prov-telefono" type="tel" style="width:100%"></label><br>'
       + '<label>Notas<br><input id="prov-notas" type="text" style="width:100%"></label><br>'
-      + '<button type="button" onclick="registrarProveedorFront_()">Dar de alta</button> '
-      + '<span id="prov-alta-msg" class="chiquito"></span></div>'
-      + '<div id="prov-admin-lista"><p class="chiquito">Cargando…</p></div>';
+      + '<button type="button" class="btn-guardar" onclick="registrarProveedorFront_()">Dar de alta</button> '
+      + '<span id="prov-alta-msg" class="chiquito"></span></div>';
   }
   function asegurarTarjetas_() {
     if (typeof tarjetaRonda_ !== 'function') return;
@@ -4382,6 +4649,8 @@ var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relac
   }
   var tarjetas = Array.prototype.slice.call(vista.querySelectorAll('.tarjeta'));
   var porTitulo = {};
+  var porTituloTodos = {};
+  tarjetas.forEach(function (tj) { var tiT = tituloPestana_(tj); if (tiT && !porTituloTodos[tiT]) porTituloTodos[tiT] = tj; });
   tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (!porTitulo[ti]) porTitulo[ti] = tj; });
   grid.innerHTML = '';
   var agregados = {};
@@ -4397,7 +4666,7 @@ var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relac
     if (porTitulo[titulo] && !agregados[titulo]) { agregarBoton(titulo); agregados[titulo] = 1; }
   });
   tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (!agregados[ti]) { agregarBoton(ti); agregados[ti] = 1; } });
-  if (cuadriculaAbierta_[clave] && porTitulo[cuadriculaAbierta_[clave]]) abrirModulo_(vistaId, cuadriculaAbierta_[clave], clave);
+  if (cuadriculaAbierta_[clave] && porTituloTodos[cuadriculaAbierta_[clave]]) abrirModulo_(vistaId, cuadriculaAbierta_[clave], clave);
   else cerrarModulo_(vistaId, clave);
 }
 // Pila de navegación por vista (pedido de Migmig, 2026-12-22): «Volver»
@@ -4455,38 +4724,36 @@ var serviciosCache_ = null, ticketsCacheAdmin_ = null, nominaCacheAdmin_ = null;
         var filas = (serviciosCache_ && serviciosCache_.servicios) || [];
         function tabla(lista) {
           var h = '<table><tr><th>Periodo</th><th>Consumo</th><th>Total</th><th>Vence</th><th>Estado</th><th></th></tr>';
-          lista.slice().reverse().forEach(function (r) { h += '<tr><td>' + esc(r.inicio) + ' a ' + esc(r.fin) + '</td><td>' + (r.kwh == null ? '—' : r.kwh + ' kWh') + '</td><td>' + dinero(r.total) + '</td><td>' + esc(r.limite) + '</td><td>' + esc(r.estado) + '</td><td>' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Recibo</a>' : '') + '</td></tr>'; });
+          lista.slice().reverse().forEach(function (r) { h += '<tr><td>' + esc(r.inicio) + ' a ' + esc(r.fin) + '</td><td>' + (r.kwh == null ? '—' : r.kwh + ' kWh') + '</td><td>' + dinero(r.total) + '</td><td>' + esc(r.limite) + '</td><td>' + esc(r.estado) + '</td><td>' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Recibo</a>' : '') + (r.urlPago ? ' · <a href="' + esc(r.urlPago) + '" target="_blank" rel="noopener">Pago</a>' : '') + '<br><label class="btn-archivo" for="pago-serv-' + esc(r.servicio) + '-' + esc(r.inicio) + '">' + (r.urlPago ? 'Cambiar pago' : 'Subir pago') + '</label><input id="pago-serv-' + esc(r.servicio) + '-' + esc(r.inicio) + '" class="archivo-oculto" type="file" accept="image/*,.pdf" onchange="subirPagoServicioFront_(this, \'' + esc(r.servicio) + '\', \'' + esc(r.inicio) + '\', \'' + esc(r.fin) + '\')">' + '</td></tr>'; });
           return h + '</table>';
         }
         var cfe = filas.filter(function (r) { return r.servicio === 'CFE'; });
         var bas = filas.filter(function (r) { return r.servicio === 'Basura'; });
         var otras = filas.filter(function (r) { return r.servicio !== 'CFE' && r.servicio !== 'Basura'; });
-        if (luz) luz.innerHTML = cfe.length ? '<p class="chiquito">Servicio 340230901835 · a nombre de la Asociación Condominal Villa Arico · tarifa PDBT. Los recibos hasta octubre de 2026 son el historial de la época de NDOMI; el primer recibo a cargo de la autogestión es el del periodo 28 oct – dic 2026, por vencer a mediados de enero de 2027.</p>' + tabla(cfe) : '<p class="chiquito">Sin recibos de luz cargados.</p>';
-        if (agua) agua.innerHTML = otras.length ? tabla(otras) : '<p class="chiquito">Aún no hay recibos de agua cargados. Cuando lleguen, se archivan aquí con su PDF.</p>';
-        if (basura) basura.innerHTML = '<p class="chiquito">Recolección de basura: lunes, miércoles y viernes, con proveedor externo (Silvano Martinez, 729 386 6897). Se paga con depósito desde la cuenta Spin de OXXO de la administración; el monto y la periodicidad se irán definiendo. Sin recolección el 25 de diciembre de 2026 ni el 1 de enero de 2027: la recolección se recorre al lunes siguiente.</p>' + (bas.length ? tabla(bas) : '<p class="chiquito">Aún no hay pagos de basura registrados. Cuando Anabel registre el primer depósito, aparece aquí.</p>');
+        if (luz) luz.innerHTML = '<div id="servicios-ok-luz" class="bien"></div>' + (cfe.length ? '<p class="chiquito">Servicio 340230901835 · a nombre de la Asociación Condominal Villa Arico · tarifa PDBT. Los recibos hasta octubre de 2026 son el historial de la época de NDOMI; el primer recibo a cargo de la autogestión es el del periodo 28 oct – dic 2026, por vencer a mediados de enero de 2027.</p>' + tabla(cfe) : '<p class="chiquito">Sin recibos de luz cargados.</p>');
+        if (agua) agua.innerHTML = '<div id="servicios-ok-agua" class="bien"></div>' + (otras.length ? tabla(otras) : '<p class="chiquito">Aún no hay recibos de agua cargados. Cuando lleguen, se archivan aquí con su PDF.</p>');
+        if (basura) basura.innerHTML = '<div id="servicios-ok-basura" class="bien"></div>' + '<p class="chiquito">Recolección de basura: lunes, miércoles y viernes, con proveedor externo (Silvano Martinez, 729 386 6897). Se paga con depósito desde la cuenta Spin de OXXO de la administración; el monto y la periodicidad se irán definiendo. Sin recolección el 25 de diciembre de 2026 ni el 1 de enero de 2027: la recolección se recorre al lunes siguiente.</p>' + (bas.length ? tabla(bas) : '<p class="chiquito">Aún no hay pagos de basura registrados. Cuando Anabel registre el primer depósito, aparece aquí.</p>');
+      }
+      var serviciosAviso_ = null;
+      function recargarServicios_() {
+        google.script.run.withSuccessHandler(function (r) { serviciosCache_ = r; pintarServicios_(); if (serviciosAviso_) { mostrarAviso(serviciosAviso_.id, serviciosAviso_.texto); serviciosAviso_ = null; } }).withFailureHandler(function () {}).datosServicios(sesion.token);
+      }
+      function subirPagoServicioFront_(inp, servicio, inicio, fin) {
+        if (!inp || !inp.files || !inp.files[0]) return;
+        var idOk = servicio === 'CFE' ? 'servicios-ok-luz' : (servicio === 'Basura' ? 'servicios-ok-basura' : 'servicios-ok-agua');
+        leerFoto_(inp.id, function (b64, nombre) {
+          if (!b64) { mostrarAviso(idOk, 'No se pudo leer el archivo.'); return; }
+          var datos = { servicio: servicio, inicio: inicio, fin: fin, base64: b64, nombreArchivo: nombre || inp.files[0].name, tipoMime: inp.files[0].type || '' };
+          google.script.run.withSuccessHandler(function () { serviciosAviso_ = { id: idOk, texto: 'Comprobante de pago guardado: ' + servicio + ', periodo ' + inicio + ' a ' + fin + '.' }; recargarServicios_(); }).withFailureHandler(function (e) { mostrarAviso(idOk, 'No se pudo subir el pago: ' + (e && e.message ? e.message : 'intenta de nuevo.')); }).subirPagoServicio(sesion.token, JSON.stringify(datos));
+        });
       }
       function pintarBalance_(d) {
         var el = document.getElementById('admin-balance'); if (!el) return;
-        var cobrado = 0; Object.keys(pagosDelMes_).forEach(function (c) { cobrado += Number(pagosDelMes_[c]) || 0; });
-        var porCobrar = 0, adeudo = 0;
-        (d.resumen || []).forEach(function (r) { var falta = (Number(r.cuota) || 0) - (Number(pagosDelMes_[r.casa]) || 0); if (falta > 0) porCobrar += falta; });
-        var ext = 0; (d.extraordinarios || []).forEach(function (x) { if (String(x.estado) !== 'Pagado') ext += Number(x.monto) || 0; });
-        var gastosT = 0; (ticketsCacheAdmin_ || []).forEach(function (t) { if (t.mes === mesAdmin) gastosT += Number(t.monto) || 0; });
-        var gastosN = 0; ((nominaCacheAdmin_ && nominaCacheAdmin_.movimientos) || []).forEach(function (m) { if (String(m.fecha).indexOf(mesAdmin) === 0 && (m.tipo === 'Pago quincena' || m.tipo === 'Bono')) gastosN += Number(m.monto) || 0; });
-        el.innerHTML = '<p class="chiquito">La foto financiera de la privada en ' + esc(nombreMes(mesAdmin)) + '. Los gastos son los registrados en el portal (tickets y nómina); cambia el mes arriba, en Resumen Mensual, y vuelve a entrar.</p>'
-          + '<div class="fila"><b>Cobrado en el mes:</b> ' + dinero(cobrado) + '</div>'
-          + '<div class="fila"><b>Por cobrar del mes:</b> ' + dinero(porCobrar) + '</div>'
-          + '<div class="fila"><b>Gastos del mes:</b> ' + dinero(gastosT + gastosN) + ' <span class="chiquito">(tickets ' + dinero(gastosT) + ' · nómina ' + dinero(gastosN) + ')</span></div>'
-          + '<div class="fila"><b>Resultado del mes:</b> ' + dinero(cobrado - gastosT - gastosN) + '</div>'
-          + '<div class="fila"><b>Adeudo acumulado al cierre del mes:</b> <span id="balance-adeudo">calculando…</span></div>'
-          + '<div class="fila"><b>Extraordinarios heredados de NDOMI (entrega):</b> ' + dinero(ext) + ' <span class="chiquito">(ya incluidos en el adeudo)</span></div>'
-          + '<h4>Reporte mensual</h4>'
-          + '<p class="chiquito">El resumen del periodo para los vecinos, con la estructura que traía el de NDOMI. Se genera con los números del portal; descárgalo en PDF para compartirlo por WhatsApp.</p>'
-          + '<label>Mes del reporte</label><input id="rm-mes" type="month" value="' + mesAdmin + '">'
-          + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="generarReporteMensual_()">Generar reporte</button> '
-          + '<button type="button" class="btn-guardar" onclick="descargarReporteMensual_()">Descargar PDF</button>'
+        el.innerHTML = '<p class="chiquito">El resumen del periodo con la estructura que traía el de NDOMI, generado con los números del portal: es la versión web del reporte que se descarga en PDF para compartirlo por WhatsApp.</p>'
+          + '<label>Mes del reporte</label><input id="rm-mes" type="month" value="' + mesAdmin + '" onchange="generarReporteMensual_()">'
+          + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="descargarReporteMensual_()">Descargar PDF</button>'
           + '<div id="rm-msg" class="bien"></div><div id="rm-marco" style="margin-top:12px"></div>';
-        google.script.run.withSuccessHandler(function (r) { var sp = document.getElementById('balance-adeudo'); if (sp && r) sp.textContent = dinero(r.adeudo); }).withFailureHandler(function () { var sp = document.getElementById('balance-adeudo'); if (sp) sp.textContent = '—'; }).adeudoAlMes(sesion.token, mesAdmin);
+        generarReporteMensual_();
       }
       var responsivasAnio_ = '2026';
       function pintarResponsivas_() {
@@ -4797,7 +5064,7 @@ function pintarBaseCuota_() {
     function fila_(concepto, porCasa) { return '<tr><td>' + concepto + '</td><td>' + dinero(porCasa) + '</td><td>' + dinero(Math.round(porCasa * b.n * 100) / 100) + '</td></tr>'; }
     var hist_ = (b.historial || []).map(function (h) { return '<div class="fila-desg"><span>Desde ' + esc(nombreMes(h.desde)) + ' · ' + h.casas + ' casas · sueldo ' + dinero(h.sueldo) + '</span><b>cuota ' + dinero(h.total) + '</b></div>'; }).join('');
     function campo_(id, etiqueta, valor) { return '<label>' + etiqueta + '</label><input id="' + id + '" type="number" step="any" value="' + valor + '">'; }
-    el.innerHTML = '<p class="chiquito">La integración oficial de la cuota, vigente desde ' + esc(nombreMes(b.desde)) + '. Las cuotas por casa no cambian solas: lo único que se reparte es el sueldo fijo de José Manuel entre las casas que aportan. Cualquier cambio que guardes aquí pide su «a partir de cuándo» y queda en el antecedente; los meses anteriores conservan su propia base.</p>'
+    el.innerHTML = '<p class="chiquito">Anabel: aquí se define cómo se integra la cuota de cada casa, vigente desde ' + esc(nombreMes(b.desde)) + '. Si ajustas un monto, elige a partir de qué mes aplica el cambio: rige de ese mes en adelante y los meses anteriores quedan como estaban.</p>'
       + '<table class="tabla-cuenta"><tr class="tc-total"><td>Concepto</td><td>Por casa</td><td>Total (' + b.n + ' casas)</td></tr>'
       + fila_('Conserjería, jardinería e intendencia <span class="chiquito">(sueldo fijo de ' + dinero(b.sueldo) + ')</span>', b.conserjeria)
       + fila_('Recolección de basura', b.basura) + fila_('Energía eléctrica', b.energia) + fila_('Pago de agua', b.agua) + fila_('Riego', b.riego) + fila_('Fondo de contingencia', b.contingencia)
@@ -4806,7 +5073,7 @@ function pintarBaseCuota_() {
       + fila_('Asociación de Colonos (cuenta aparte)', b.ac)
       + '<tr class="tc-mens"><td>Cuota mensual</td><td>' + dinero(b.totalConExtras != null ? b.totalConExtras : b.total) + '</td><td>' + dinero(Math.round((b.totalConExtras != null ? b.totalConExtras : b.total) * b.n * 100) / 100) + '</td></tr></table>'
       + '<p class="chiquito">Fuente: <a href="https://drive.google.com/file/d/1RDENiJQTlneVki-HDevzfzK7tLZos_XC/view">Integración de cuota autogestión (PDF)</a></p>'
-      + '<h3 style="color:#fff">Editar la base</h3>'
+      + '<h3 style="color:#f2c14e;font-size:1.4em;letter-spacing:.02em;border-top:2px solid #c9a227;padding-top:14px;margin-top:20px">Editar la base</h3>'
       + '<label>A partir de qué mes aplica el cambio</label><input id="base-desde" type="month" value="' + b.desde + '">'
       + campo_('base-n', 'Casas que aportan', b.n)
       + campo_('base-sueldo', 'Sueldo mensual fijo de conserjería', b.sueldo)
@@ -4831,27 +5098,52 @@ function guardarBaseCuota_() {
   }).withFailureHandler(function () { var ok = document.getElementById('base-ok'); if (ok) ok.textContent = 'No se pudo guardar.'; }).guardarBaseCuota(sesion.token, JSON.stringify(datos));
 }
 
+var vistaSaldos_ = 'mensual';
 function pintarSaldos_() {
   var el = document.getElementById('saldos-cuerpo');
   if (!el) return;
-  google.script.run.withSuccessHandler(function (d) {
+  var esAcum = vistaSaldos_ === 'acumulado';
+  var botones = '<div style="display:flex;gap:8px;margin:10px 0">'
+    + '<button type="button" class="btn-guardar" style="' + (!esAcum ? 'outline:2px solid #f2c14e' : 'opacity:.7') + '" onclick="vistaSaldos_=\'mensual\';pintarSaldos_()">Mensual</button>'
+    + '<button type="button" class="btn-guardar" style="' + (esAcum ? 'outline:2px solid #f2c14e' : 'opacity:.7') + '" onclick="vistaSaldos_=\'acumulado\';pintarSaldos_()">Acumulado</button></div>';
+  function pintar_(d) {
     if (!d) { el.innerHTML = '<p class="chiquito">Sin datos.</p>'; return; }
     function filaS_(nombre, x, clave) { var nom_ = clave ? '<a href="#" onclick="abrirDetalleRubro_(\'' + clave + '\');return false">' + nombre + '</a>' : nombre; return '<tr><td>' + nom_ + '</td><td>' + dinero(x.aportado) + '</td><td>' + dinero(x.egresos) + '</td><td><b>' + dinero(x.saldo) + '</b></td></tr>'; }
-    var h = '<p class="chiquito">Cuánto dinero hay hoy en cada fondo, con lo cobrado y gastado de la autogestión (desde diciembre de 2026). El fondo que devolvió NDOMI va como saldo inicial sin desglose, porque su información por rubro es limitada. Los gastos con ticket que no corresponden a un rubro establecido caen al Fondo de contingencia.</p>'
-      + '<p class="chiquito">Toca un fondo para ver su detalle mes por mes de 2026.</p>'
-      + '<table class="tabla-cuenta"><tr class="tc-total"><td>Fondo</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
-      + d.fondos.map(function (f) { return filaS_(esc(f.nombre), f, f.clave); }).join('')
-      + filaS_('Asociación de Colonos (cuenta aparte)', d.ac, 'ac')
-      + '</table>';
-    if (d.proyectos && d.proyectos.length) {
-      h += '<h3 style="color:#fff">Proyectos vivos</h3><table class="tabla-cuenta"><tr class="tc-total"><td>Proyecto</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
-        + d.proyectos.map(function (p) { return filaS_(esc(p.nombre) + (p.estado ? ' <span class="chiquito">(' + esc(p.estado) + ')</span>' : ''), p); }).join('') + '</table>';
+    function filaA_(nombre, x, clave) { var nom_ = clave ? '<a href="#" onclick="abrirDetalleRubro_(\'' + clave + '\');return false">' + nombre + '</a>' : nombre; return '<tr><td>' + nom_ + '</td><td>' + dinero(x.inicial) + '</td><td>' + dinero(x.aportado) + '</td><td>' + dinero(x.egresos) + '</td><td><b>' + dinero(x.saldoAcumulado) + '</b></td></tr>'; }
+    var h;
+    if (!esAcum) {
+      h = botones + '<p class="chiquito">Cuánto dinero hay hoy en cada fondo, con lo cobrado y gastado de la autogestión (desde diciembre de 2026). El fondo que devolvió NDOMI va como saldo inicial sin desglose, porque su información por rubro es limitada. Los gastos con ticket que no corresponden a un rubro establecido caen al Fondo de contingencia.</p>'
+        + '<p class="chiquito">Toca un fondo para ver su detalle mes por mes de 2026.</p>'
+        + '<table class="tabla-cuenta"><tr class="tc-total"><td>Fondo</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
+        + d.fondos.map(function (f) { return filaS_(esc(f.nombre), f, f.clave); }).join('')
+        + filaS_('Asociación de Colonos (cuenta aparte)', d.ac, 'ac')
+        + '</table>';
+      if (d.proyectos && d.proyectos.length) {
+        h += '<h3 style="color:#fff">Proyectos vivos</h3><table class="tabla-cuenta"><tr class="tc-total"><td>Proyecto</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
+          + d.proyectos.map(function (p) { return filaS_(esc(p.nombre) + (p.estado ? ' <span class="chiquito">(' + esc(p.estado) + ')</span>' : ''), p); }).join('') + '</table>';
+      }
+      h += '<div class="fila-desg"><span>Recargos cobrados (ingreso de la administración)</span><b>' + dinero(d.recargosCobrados) + '</b></div>'
+        + '<div class="fila-desg"><span>Saldo inicial (fondo devuelto por NDOMI, sin desglose)</span><b>' + dinero(d.saldoInicial) + '</b></div>'
+        + '<div class="saldo-box"><div class="chiquito">TOTAL EN CUENTA</div><div class="saldo-num">' + dinero(d.total) + '</div></div>';
+    } else {
+      h = botones + '<p class="chiquito">El saldo acumulado de cada fondo: lo que traía de la era NDOMI — el traspaso de noviembre de 2026, ya repartido en los rubros que le corresponden — más lo aportado y gastado de la autogestión. El total en cuenta es el mismo en ambas vistas.</p>'
+        + '<p class="chiquito">Toca un fondo para ver su detalle mes por mes de 2026.</p>'
+        + '<table class="tabla-cuenta"><tr class="tc-total"><td>Fondo</td><td>Heredado</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
+        + d.fondos.map(function (f) { return filaA_(esc(f.nombre), f, f.clave); }).join('')
+        + filaA_('Asociación de Colonos (cuenta aparte)', d.ac, 'ac')
+        + '</table>';
+      if (d.proyectos && d.proyectos.length) {
+        h += '<h3 style="color:#fff">Proyectos vivos</h3><table class="tabla-cuenta"><tr class="tc-total"><td>Proyecto</td><td>Aportado</td><td>Gastado</td><td>Saldo</td></tr>'
+          + d.proyectos.map(function (p) { return filaS_(esc(p.nombre) + (p.estado ? ' <span class="chiquito">(' + esc(p.estado) + ')</span>' : ''), p); }).join('') + '</table>';
+      }
+      h += '<div class="fila-desg"><span>Recargos cobrados (ingreso de la administración)</span><b>' + dinero(d.recargosCobrados) + '</b></div>'
+        + '<div class="saldo-box"><div class="chiquito">TOTAL EN CUENTA</div><div class="saldo-num">' + dinero(d.total) + '</div></div>';
     }
-    h += '<div class="fila-desg"><span>Recargos cobrados (ingreso de la administración)</span><b>' + dinero(d.recargosCobrados) + '</b></div>'
-      + '<div class="fila-desg"><span>Saldo inicial (fondo devuelto por NDOMI, sin desglose)</span><b>' + dinero(d.saldoInicial) + '</b></div>'
-      + '<div class="saldo-box"><div class="chiquito">TOTAL EN CUENTA</div><div class="saldo-num">' + dinero(d.total) + '</div></div>';
     el.innerHTML = h;
-  }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudieron cargar los saldos.</p>'; }).saldosRubros(sesion.token);
+  }
+  function fallo_() { el.innerHTML = '<p class="chiquito">No se pudieron cargar los saldos.</p>'; }
+  if (esAcum) google.script.run.withSuccessHandler(pintar_).withFailureHandler(fallo_).saldosAcumulados(sesion.token);
+  else google.script.run.withSuccessHandler(pintar_).withFailureHandler(fallo_).saldosRubros(sesion.token);
 }
 
 function abrirDetalleRubro_(clave) {

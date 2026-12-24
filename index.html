@@ -2847,12 +2847,31 @@ function ventanaVencida_(id) {
   var dias = diasParaVentana_(fin);
   return dias !== null && dias < 0;
 }
+function ampliarVentanaHtml_(p) {
+  var actual = ventanasVotacion_[String(p.id)] || '';
+  if (!actual) return '';
+  return '<div style="margin-top:8px"><label>Ampliar la ventana: nueva fecha de cierre</label>'
+    + '<input type="date" id="ampliar-fin-' + p.id + '" value="' + esc(fechaEnNDias_(8)) + '">'
+    + '<button type="button" class="btn-guardar" onclick="ampliarVentanaVotacionFront_(' + p.id + ')">Ampliar ventana</button>'
+    + '<p class="chiquito">Hoy cierra el ' + esc(formatoFechaAmigable_(actual)) + '. La nueva fecha debe ser posterior.</p></div>';
+}
+function ampliarVentanaVotacionFront_(id) {
+  var inp = document.getElementById('ampliar-fin-' + id);
+  var fecha = inp ? inp.value : '';
+  if (!fecha) { mostrarAviso('admin-proyectos-ok', 'Elige la nueva fecha de cierre.'); return; }
+  apprico.ampliarVentanaVotacion(sesion.token, id, fecha).then(function (r) {
+    if (r && r.ok === false) { mostrarAviso('admin-proyectos-ok', r.error || 'No se pudo ampliar la ventana.'); return; }
+    ventanasVotacion_[String(id)] = fecha;
+    mostrarAviso('admin-proyectos-ok', 'Ventana ampliada: ahora cierra el ' + formatoFechaAmigable_(fecha) + '.');
+    cargarAdmin();
+  }).catch(function () { mostrarAviso('admin-proyectos-ok', 'No se pudo ampliar la ventana.'); });
+}
 function seguimientoVotacionHtml_(p) {
   var si = Number(p.si || 0), no = Number(p.no || 0), req = Number(p.requeridos || p.minimo || 0);
   var h = '<br><h3>Seguimiento de la votación</h3>'
     + '<span class="chiquito">Sí: ' + si + ' · No: ' + no + ' · Van ' + (si + no) + ' de 22 casas · Mínimo: ' + req + ' casas por el sí</span>'
     + (si >= req ? '<br><span class="chiquito">Ya alcanzó el mínimo de votos por el sí.</span>' : '<br><span class="chiquito">Faltan ' + (req - si) + ' votos por el sí para el mínimo.</span>')
-    + lineaVentana_(p.id);
+    + lineaVentana_(p.id) + ampliarVentanaHtml_(p);
   var vpc = p.votosPorCasa || {};
   var casas = Object.keys(vpc);
   if (casas.length) {
@@ -2868,7 +2887,7 @@ function seguimientoProveedorHtml_(p) {
   var a = Number(vp.A || 0), b = Number(vp.B || 0), c = Number(vp.C || 0);
   return '<br><h3>Seguimiento de la votación</h3>'
     + '<span class="chiquito">Proveedor A: ' + a + ' votos · B: ' + b + ' · C: ' + c + ' · Van ' + (a + b + c) + ' de 22 casas</span>'
-    + lineaVentana_(p.id);
+    + lineaVentana_(p.id) + ampliarVentanaHtml_(p);
 }
 function abrirVotacionVentanaFront_(id) {
   if (!bloquearEnvio_(botonClic_())) return;
@@ -3501,10 +3520,11 @@ function ocultarCarga_() {
   setTimeout(function () { var c = document.getElementById('carga'); if (c) c.classList.add('oculto'); }, 250);
 }
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen Mensual' };
-var ORDEN_PESTANAS_CASA_ = ['Cuenta', 'Así va la privada', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Facturas', 'Reglamento', 'Conserjería'];
+var ORDEN_PESTANAS_CASA_ = ['Categoría Mis Finanzas', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Reglamento', 'Conserjería'];
 var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Lista de compras', 'Bitácora', 'Mensajes', 'Mascotas', 'Objetos perdidos'];
 var ORDEN_PESTANAS_ADMIN_ = ['Categoría Finanzas', 'Categoría Buzones', 'Categoría Documentos', 'Categoría Caseta', 'Palapa', 'Registros de app', 'Categoría Proyectos', 'Mascotas'];
 function tituloPestana_(tarjeta) {
+  if (tarjeta.querySelector('#casa-cat-finanzas')) return 'Categoría Mis Finanzas';
   if (tarjeta.querySelector('#casa-estado')) return 'Cuenta';
   if (tarjeta.querySelector('#casa-resumen')) return 'Así va la privada';
   if (tarjeta.querySelector('#casa-avisos')) return 'Avisos';
@@ -4621,15 +4641,30 @@ function entrarCasetaTemporal_() {
 // abre en su cuadrícula; cada botón abre su tarjeta como
 // módulo con «Volver». Si la vista se recarga con un módulo
 // abierto (p. ej. al cambiar de mes), se queda en el módulo.
-var ETIQUETAS_CUADRICULA_ = { 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería', 'Categoría Finanzas': 'Finanzas', 'Categoría Buzones': 'Buzones', 'Categoría Documentos': 'Documentos', 'Categoría Caseta': 'Caseta', 'Categoría Proyectos': 'Proyectos y mejoras' };
+var ETIQUETAS_CUADRICULA_ = { 'Categoría Mis Finanzas': 'Mis Finanzas', 'Cuenta': 'Mi Cuenta', 'Palapa': 'La Palapa', 'Paquetería': 'Paquetes', 'Cerco': 'Cerco eléctrico', 'Proveedores de la privada': 'Proveedores', 'Registrar paquete': 'Paquetería', 'Categoría Finanzas': 'Finanzas', 'Categoría Buzones': 'Buzones', 'Categoría Documentos': 'Documentos', 'Categoría Caseta': 'Caseta', 'Categoría Proyectos': 'Proyectos y mejoras' };
 var ICONOS_CASETA_ = { 'Registrar paquete': 'caseta-paquete.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Bitácora': 'caseta-bitacora.png', 'Mensajes': 'buzon-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Categoría Finanzas': 'pagos-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'facturas-icono.png' };
 var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría Buzones': 'buzon-icono.png', 'Categoría Documentos': 'documentos-icono.png', 'Categoría Caseta': 'caseta-icono.png', 'Categoría Proyectos': 'proyectos-icono.png', 'Resumen Mensual': 'privada-icono.png', 'Saldo por casa': 'cuenta-icono.png', 'Cartera por casa': 'cuenta-icono.png', 'Relación de pagos': 'pagos-icono.png', 'Buzones': 'buzon-icono.png', 'Bitácora de Caseta': 'caseta-bitacora.png', 'Hallazgos': 'caseta-hallazgo.png', 'Lista de compras': 'caseta-inventario.png', 'Comentarios de caseta': 'caseta-comentarios.png', 'Palapa': 'palapa-icono.png', 'Reportes de cerco': 'cerco-icono.png', 'Registros de app': 'accesos-icono.png', 'Proyectos': 'proyectos-icono.png', 'Proveedores': 'proveedores-icono.png', 'Extraordinarios': 'extraordinarios-icono.png', 'Facturas': 'facturas-icono.png', 'Tickets': 'tickets-icono.png', 'Nómina': 'conserjeria-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png' };
-var ICONOS_CASA_ = { 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
+var ICONOS_CASA_ = { 'Categoría Mis Finanzas': 'cuenta-icono.png', 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
 var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos': 1, 'Pagos extraordinarios': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
+var TITULOS_FUERA_DE_RAIZ_CASA_ = { 'Cuenta': true, 'Así va la privada': true, 'Facturas': true };
+function crearCategoriaFinanzasCasa_() {
+  var vista = document.getElementById('vista-casa');
+  if (!vista || vista.querySelector('#casa-cat-finanzas')) return;
+  var tj = document.createElement('div');
+  tj.className = 'tarjeta oculto';
+  tj.innerHTML = '<div id="casa-cat-finanzas"></div><h2>Mis Finanzas</h2><p class="chiquito">Tu cuenta y el dinero de la privada.</p><div class="botones-privada">'
+    + '<button type="button" onclick="abrirModulo_(\'vista-casa\', \'Cuenta\', \'casa\')"><span class="ficha"><img src="cuenta-icono.png" alt=""></span>Mi Cuenta</button>'
+    + '<button type="button" onclick="abrirModulo_(\'vista-casa\', \'Así va la privada\', \'casa\')"><span class="ficha"><img src="privada-icono.png" alt=""></span>Así va la privada</button>'
+    + '<button type="button" onclick="abrirModulo_(\'vista-casa\', \'Facturas\', \'casa\')"><span class="ficha"><img src="facturas-icono.png" alt=""></span>Facturas</button>'
+    + '</div>';
+  var primera = vista.querySelector('.tarjeta');
+  if (primera) vista.insertBefore(tj, primera); else vista.appendChild(tj);
+}
   function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   var vista = document.getElementById(vistaId);
   if (!vista) return;
+  if (clave === 'casa') crearCategoriaFinanzasCasa_();
   var barraVieja = document.getElementById('barra-pestanas-' + clave);
   if (barraVieja) barraVieja.remove();
   var grid = document.getElementById('cuadricula-' + clave);
@@ -4651,7 +4686,7 @@ var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relac
   var porTitulo = {};
   var porTituloTodos = {};
   tarjetas.forEach(function (tj) { var tiT = tituloPestana_(tj); if (tiT && !porTituloTodos[tiT]) porTituloTodos[tiT] = tj; });
-  tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (!porTitulo[ti]) porTitulo[ti] = tj; });
+  tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (clave === 'casa' && TITULOS_FUERA_DE_RAIZ_CASA_[ti]) return; if (!porTitulo[ti]) porTitulo[ti] = tj; });
   grid.innerHTML = '';
   var agregados = {};
   function agregarBoton(titulo) {
@@ -4665,7 +4700,7 @@ var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relac
   (orden || []).forEach(function (titulo) {
     if (porTitulo[titulo] && !agregados[titulo]) { agregarBoton(titulo); agregados[titulo] = 1; }
   });
-  tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (!agregados[ti]) { agregarBoton(ti); agregados[ti] = 1; } });
+  tarjetas.forEach(function (tj) { if (tj.classList && tj.classList.contains('sin-boton')) return; var ti = tituloPestana_(tj); if (clave === 'admin' && TITULOS_FUERA_DE_RAIZ_[ti]) return; if (clave === 'casa' && TITULOS_FUERA_DE_RAIZ_CASA_[ti]) return; if (!agregados[ti]) { agregarBoton(ti); agregados[ti] = 1; } });
   if (cuadriculaAbierta_[clave] && porTituloTodos[cuadriculaAbierta_[clave]]) abrirModulo_(vistaId, cuadriculaAbierta_[clave], clave);
   else cerrarModulo_(vistaId, clave);
 }

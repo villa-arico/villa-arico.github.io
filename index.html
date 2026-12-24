@@ -4460,7 +4460,16 @@ function lineaFicha_(l, frase) {
 function fraseLinea_(tipo, l) {
   var mes = nombreMes(l.mes);
   if (tipo === 'cuota') return (l.parcial ? 'Mensualidad de ' + mes + ' pagada parcialmente — faltan' : 'Mensualidad de ' + mes + ' no pagada');
-  if (tipo === 'recargo') return 'Recargo del 5% por pago tardío en el mes de ' + mes + (l.parcial ? ' (saldo del recargo)' : '');
+  if (tipo === 'recargo') {
+    if (l.origen) {
+      var fr = 'Recargo del 5% por el pago tardío de ' + nombreMes(l.origen);
+      if (l.fechaPagoOrigen) { var pp = String(l.fechaPagoOrigen).split('-'); fr += ' — pagó el ' + Number(pp[2]) + ' de ' + nombreMes(l.origen).split(' ')[0].toLowerCase(); }
+      fr += '; reflejado en ' + mes;
+      if (l.parcial) fr += ' (saldo del recargo)';
+      return fr;
+    }
+    return 'Recargo del 5% por pago tardío en el mes de ' + mes + (l.parcial ? ' (saldo del recargo)' : '');
+  }
   if (tipo === 'proyecto') return 'Proyecto «' + (l.detalle || '') + '» — aportación de ' + mes + (l.parcial ? ' — saldo pendiente' : ' no pagada');
   if (tipo === 'asociacion') return 'Aportación a la Asociación de Colonos de ' + mes + (l.parcial ? ' — saldo pendiente' : ' no pagada');
   if (tipo === 'extraordinaria') return 'Cuota extraordinaria del ' + String(l.detalle || '').toLowerCase() + ' de ' + mes + (l.parcial ? ' — saldo pendiente' : ' no pagada');
@@ -4502,7 +4511,6 @@ function pintarFichaCasa_(f) {
   if (f.entrega && !f.discrepanciaEntrega) html += '<p class="chiquito">✔ Adeudo confirmado en la entrega-recepción de NDOMI (30 de noviembre de 2026).</p>';
   if (f.discrepanciaEntrega && f.entrega) html += '<p>⚠️ <b>Caso en aclaración:</b> en la entrega, NDOMI reportó ' + dinero(f.entrega.monto) + '; la cadena de sus propios resúmenes cierra en ' + (f.saldoFinal < 0 ? dinero(-f.saldoFinal) + ' a favor' : dinero(f.saldoFinal)) + '.</p>';
   html += '<p><button type="button" class="btn-guardar" onclick="abrirExtractoCasa_()">Ver extracto histórico completo</button></p>';
-  html += '<p class="chiquito">Cada renglón se acredita con el resumen de NDOMI de su mes (📄). Todo sujeto a aclaración.</p>';
   cont.innerHTML = html;
   cargarRecargosExtraFicha_(f);
 }

@@ -4904,7 +4904,6 @@ function cargarRecargosExtraFicha_(f) {
     }).join('');
     var div = document.createElement('div');
     div.innerHTML = '<h3>Pagos aplicados — ' + dinero(total) + '</h3>'
-      + '<p class="chiquito">Lo que esta casa ha pagado, según los registros. La fecha sale de los comprobantes; cuando un pago no tiene fecha registrada se muestra solo su mes.</p>'
       + '<table>' + filas + '</table>';
     cont.appendChild(div);
   };

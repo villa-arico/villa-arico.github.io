@@ -269,7 +269,8 @@
 .publicas-botones button { flex: 1; width: 100%; }
 
 .fila-total td{font-weight:700;border-top:2px solid #1d3b2a;background:#eef4ee}
-.botones-privada button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.botones-privada button{touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.modo-mover .botones-privada button{touch-action:none}
 .botones-privada button img{-webkit-user-drag:none;pointer-events:none}
 .modo-mover .botones-privada button{animation:temblor .22s ease-in-out infinite alternate}
 @keyframes temblor{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
@@ -3520,7 +3521,7 @@ function ocultarCarga_() {
   setTimeout(function () { var c = document.getElementById('carga'); if (c) c.classList.add('oculto'); }, 250);
 }
 var pestanasActiva_ = { casa: 'Cuenta', caseta: 'Registrar paquete', admin: 'Resumen Mensual' };
-var ORDEN_PESTANAS_CASA_ = ['Categoría Mis Finanzas', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Paquetería', 'Cerco', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Reglamento', 'Conserjería'];
+var ORDEN_PESTANAS_CASA_ = ['Categoría Mis Finanzas', 'Avisos', 'Calendario', 'Palapa', 'Buzón', 'Proyectos', 'Mascotas', 'Objetos perdidos', 'Reglamento', 'Conserjería'];
 var ORDEN_PESTANAS_CASETA_ = ['Registrar paquete', 'Hallazgos', 'Lista de compras', 'Bitácora', 'Mensajes', 'Mascotas', 'Objetos perdidos'];
 var ORDEN_PESTANAS_ADMIN_ = ['Categoría Finanzas', 'Categoría Buzones', 'Categoría Documentos', 'Categoría Caseta', 'Palapa', 'Registros de app', 'Categoría Proyectos', 'Mascotas'];
 function tituloPestana_(tarjeta) {
@@ -4648,7 +4649,27 @@ var ICONOS_ADMIN_ = { 'Categoría Finanzas': 'finanzas-icono.png', 'Categoría B
 var ICONOS_CASA_ = { 'Categoría Mis Finanzas': 'cuenta-icono.png', 'Cuenta': 'cuenta-icono.png', 'Así va la privada': 'privada-icono.png', 'Avisos': 'avisos-icono.png', 'Calendario': 'calendario-icono.png', 'Palapa': 'palapa-icono.png', 'Buzón': 'buzon-icono.png', 'Paquetería': 'caseta-paquete.png', 'Cerco': 'cerco-icono.png', 'Proyectos': 'proyectos-icono.png', 'Mascotas': 'mascotas-icono.png', 'Objetos perdidos': 'objetos-icono.png', 'Facturas': 'facturas-icono.png', 'Reglamento': 'reglamento-icono.png', 'Conserjería': 'conserjeria-icono.png', 'Procedimientos': 'procedimientos-icono.png', 'Proveedores de la privada': 'proveedores-icono.png', 'Proveedores': 'proveedores-icono.png' };
 var cuadriculaAbierta_ = {};
 var TITULOS_FUERA_DE_RAIZ_ = { 'Resumen Mensual': 1, 'Saldo por casa': 1, 'Relación de pagos': 1, 'Pagos extraordinarios': 1, 'Buzones': 1, 'Comentarios de caseta': 1, 'Reportes de cerco': 1, 'Hallazgos': 1, 'Facturas': 1, 'Tickets': 1, 'Nómina': 1, 'Balance': 1, 'Categoría Ingresos': 1, 'Categoría Egresos': 1, 'Base de la cuota': 1, 'Saldos por rubro': 1, 'Cartera por casa': 1, 'Categoría Servicios': 1, 'Luz': 1, 'Agua': 1, 'Basura': 1, 'Responsivas': 1, 'Bitácora de Caseta': 1, 'Lista de compras': 1, 'Objetos perdidos': 1, 'Proyectos': 1, 'Proveedores': 1, 'Extraordinarios': 1 };
-var TITULOS_FUERA_DE_RAIZ_CASA_ = { 'Cuenta': true, 'Así va la privada': true, 'Facturas': true };
+var TITULOS_FUERA_DE_RAIZ_CASA_ = { 'Cuenta': true, 'Así va la privada': true, 'Facturas': true, 'Cerco': true, 'Paquetería': true };
+function inyectarAccesosCasa_() {
+  var vista = document.getElementById('vista-casa');
+  if (!vista) return;
+  var accesos = [
+    { desde: 'Avisos', id: 'acceso-cerco-avisos', destino: 'Cerco', etiqueta: 'Cerco eléctrico' },
+    { desde: 'Conserjería', id: 'acceso-paquetes-conserjeria', destino: 'Paquetería', etiqueta: 'Paquetes' }
+  ];
+  vista.querySelectorAll('.tarjeta').forEach(function (tj) {
+    var titulo = tituloPestana_(tj);
+    accesos.forEach(function (a) {
+      if (titulo !== a.desde || tj.querySelector('#' + a.id)) return;
+      var div = document.createElement('div');
+      div.id = a.id;
+      div.style.margin = '10px 0';
+      div.innerHTML = '<button type="button" class="btn-guardar" style="width:100%" onclick="abrirModulo_(\'vista-casa\', \'' + a.destino + '\', \'casa\')">' + a.etiqueta + '</button>';
+      var h2 = tj.querySelector('h2');
+      if (h2 && h2.parentNode === tj) tj.insertBefore(div, h2.nextSibling); else tj.insertBefore(div, tj.firstChild);
+    });
+  });
+}
 function crearCategoriaFinanzasCasa_() {
   var vista = document.getElementById('vista-casa');
   if (!vista || vista.querySelector('#casa-cat-finanzas')) return;
@@ -4666,7 +4687,7 @@ function crearCategoriaFinanzasCasa_() {
   function aplicarCuadricula_(vistaId, orden, clave, iconos) {
   var vista = document.getElementById(vistaId);
   if (!vista) return;
-  if (clave === 'casa') crearCategoriaFinanzasCasa_();
+  if (clave === 'casa') { crearCategoriaFinanzasCasa_(); inyectarAccesosCasa_(); }
   var barraVieja = document.getElementById('barra-pestanas-' + clave);
   if (barraVieja) barraVieja.remove();
   var grid = document.getElementById('cuadricula-' + clave);

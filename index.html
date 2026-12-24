@@ -4868,5 +4868,39 @@ function cargarRecargosExtraFicha_(f) {
   }).withFailureHandler(function () { /* sin ledger disponible: la ficha queda como está */ }).recargosExtraCasa(sesion.token, f.casa, '');
 }
 </script>
+<script>
+// Ronda 21 (front): sección «Pagos aplicados» en la ficha de casa.
+// pintarFichaCasa_ pinta los cajones de adeudo; esta envoltura agrega
+// al final el histórico de pagos que devuelve fichaCasa
+// (f.pagosAplicados): fecha real cuando existe en PagosFecha y solo
+// el mes cuando el pago no tiene fecha registrada.
+(function () {
+  var pintarOriginal_ = window.pintarFichaCasa_;
+  if (typeof pintarOriginal_ !== 'function') return;
+  window.pintarFichaCasa_ = function (f) {
+    pintarOriginal_(f);
+    var cont = document.getElementById('admin-ficha');
+    if (!cont || !f || !f.pagosAplicados || !f.pagosAplicados.length) return;
+    var total = 0;
+    var filas = f.pagosAplicados.map(function (p) {
+      total = Math.round((total + p.monto) * 100) / 100;
+      var frase;
+      if (p.fecha) {
+        var partes = String(p.fecha).split('-');
+        var nombreSolo = nombreMes(p.mes).split(' ')[0].toLowerCase();
+        frase = 'Pago del ' + Number(partes[2]) + ' de ' + nombreSolo + ' de ' + partes[0];
+      } else {
+        frase = 'Pago de ' + nombreMes(p.mes) + ' (sin fecha registrada)';
+      }
+      return '<tr><td>' + esc(frase) + '</td><td style="text-align:right">' + dinero(p.monto) + '</td></tr>';
+    }).join('');
+    var div = document.createElement('div');
+    div.innerHTML = '<h3>Pagos aplicados — ' + dinero(total) + '</h3>'
+      + '<p class="chiquito">Lo que esta casa ha pagado, según los registros. La fecha sale de los comprobantes; cuando un pago no tiene fecha registrada se muestra solo su mes.</p>'
+      + '<table>' + filas + '</table>';
+    cont.appendChild(div);
+  };
+})();
+</script>
 </body>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </html>

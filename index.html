@@ -5381,10 +5381,13 @@ function cargarRecargosExtraFicha_(f) {
 </script>
 <script>
 // Ronda 21 (front): sección «Pagos aplicados» en la ficha de casa.
-// pintarFichaCasa_ pinta los cajones de adeudo; esta envoltura agrega
-// al final el histórico de pagos que devuelve fichaCasa
-// (f.pagosAplicados): fecha real cuando existe en PagosFecha y solo
-// el mes cuando el pago no tiene fecha registrada.
+// Ronda 31 (2026-12-28): depósitos reales y aplicación, por separado.
+// El resto sin fecha de un mes NO es un depósito: es dinero del mes
+// aplicado a otro cargo, y se nombra así (con su concepto cuando
+// fichaDepositos lo trae de AplicacionesNota). Si la casa tiene
+// depósitos verificados contra el estado de cuenta (pestaña
+// Depositos), se pintan arriba como bloque propio y la lista de
+// aplicaciones pasa a llamarse «Cómo se aplicó el dinero».
 (function () {
   var pintarOriginal_ = window.pintarFichaCasa_;
   if (typeof pintarOriginal_ !== 'function') return;
@@ -5395,20 +5398,47 @@ function cargarRecargosExtraFicha_(f) {
     var total = 0;
     var filas = f.pagosAplicados.map(function (p) {
       total = Math.round((total + p.monto) * 100) / 100;
-      var frase;
+      var frase, marca = '';
       if (p.fecha) {
         var partes = String(p.fecha).split('-');
         var nombreSolo = nombreMes(p.mes).split(' ')[0].toLowerCase();
         frase = 'Pago del ' + Number(partes[2]) + ' de ' + nombreSolo + ' de ' + partes[0];
       } else {
-        frase = 'Pago de ' + nombreMes(p.mes) + ' (sin fecha registrada)';
+        frase = 'Aplicado en ' + nombreMes(p.mes) + ' a otros cargos (sin fecha registrada)';
+        marca = ' data-resto="' + esc(p.mes) + '"';
       }
-      return '<tr><td>' + esc(frase) + '</td><td style="text-align:right">' + dinero(p.monto) + '</td></tr>';
+      return '<tr' + marca + '><td>' + esc(frase) + '</td><td style="text-align:right">' + dinero(p.monto) + '</td></tr>';
     }).join('');
     var div = document.createElement('div');
-    div.innerHTML = '<h3>Pagos aplicados — ' + dinero(total) + '</h3>'
+    div.innerHTML = '<h3 class="ficha-pagos-titulo">Pagos aplicados — ' + dinero(total) + '</h3>'
       + '<table>' + filas + '</table>';
     cont.appendChild(div);
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r) return;
+      var notas = r.notas || {};
+      Object.keys(notas).forEach(function (mes) {
+        var fila = div.querySelector('tr[data-resto="' + mes + '"] td');
+        if (fila) fila.textContent = 'Aplicado en ' + nombreMes(mes) + ' a: ' + notas[mes] + ' (sin fecha registrada)';
+      });
+      var deps = r.depositos || [];
+      if (!deps.length) return;
+      var suma = 0;
+      var filasDep = deps.map(function (d) {
+        suma = Math.round((suma + d.monto) * 100) / 100;
+        var partes = String(d.fecha).split('-');
+        var nombreSolo = nombreMes(d.mes).split(' ')[0].toLowerCase();
+        var frase = 'Depósito del ' + Number(partes[2]) + ' de ' + nombreSolo + ' de ' + partes[0];
+        if (d.referencia) frase += ' · ' + d.referencia;
+        return '<tr><td>' + esc(frase) + '</td><td style="text-align:right">' + dinero(d.monto) + '</td></tr>';
+      }).join('');
+      var titulo = div.querySelector('.ficha-pagos-titulo');
+      if (titulo) titulo.textContent = 'Cómo se aplicó el dinero — ' + dinero(total);
+      var bloque = document.createElement('div');
+      bloque.innerHTML = '<h3>Depósitos reales verificados en el banco — ' + dinero(suma) + '</h3>'
+        + '<table>' + filasDep + '</table>'
+        + '<p class="chiquito">Cotejados contra el estado de cuenta BBVA de la cuenta de la administración. La lista crece conforme se cotejan más meses.</p>';
+      div.parentNode.insertBefore(bloque, div);
+    }).withFailureHandler(function () {}).fichaDepositos(sesion.token, f.casa);
   };
 })();
 </script>

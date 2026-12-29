@@ -5173,10 +5173,36 @@ function pintarBaseCuota_() {
       + campo_('base-riego', 'Riego, por casa', b.riego)
       + campo_('base-contingencia', 'Fondo de contingencia, por casa', b.contingencia)
       + campo_('base-ac', 'Asociación de Colonos, por casa', b.ac)
+      + '<div id="base-previo"></div>'
       + '<div style="height:10px"></div><button type="button" class="btn-guardar" onclick="guardarBaseCuota_()"><img src="guardar-icono.png" alt="">Guardar con esta vigencia</button><div id="base-ok" class="bien"></div>'
       + (hist_ ? '<h3 style="color:#fff">Antecedente de la base</h3>' + hist_ : '') + '<div id="rubros-extra-admin"></div>';
     pintarRubrosExtra_();
+    ['base-desde', 'base-n', 'base-sueldo', 'base-basura', 'base-energia', 'base-agua', 'base-riego', 'base-contingencia', 'base-ac'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', previoBaseCuota_); e.addEventListener('change', previoBaseCuota_); } });
+    previoBaseCuota_();
   }).withFailureHandler(function () { el.innerHTML = '<p class="chiquito">No se pudo cargar la base.</p>'; }).baseCuotaCompleta(sesion.token, '');
+}
+function previoBaseCuota_() {
+  var caja = document.getElementById('base-previo');
+  if (!caja) return;
+  function n_(id) { var e = document.getElementById(id); var v = e ? parseFloat(String(e.value).replace(',', '.')) : NaN; return isNaN(v) ? 0 : v; }
+  var n = Math.round(n_('base-n'));
+  var sueldo = n_('base-sueldo'), basura = n_('base-basura'), energia = n_('base-energia'), agua = n_('base-agua'), riego = n_('base-riego'), contingencia = n_('base-contingencia'), ac = n_('base-ac');
+  var desdeE = document.getElementById('base-desde');
+  var desde = desdeE ? desdeE.value : '';
+  if (!(n > 0)) { caja.innerHTML = '<p class="chiquito">Escribe cuántas casas aportan para ver el previo.</p>'; return; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  var cons = r2(sueldo / n);
+  var admin = r2(cons + basura + energia + agua + riego + contingencia);
+  var total = r2(admin + ac);
+  function filaP_(concepto, porCasa) { return '<tr><td>' + concepto + '</td><td>' + dinero(porCasa) + '</td><td>' + dinero(r2(porCasa * n)) + '</td></tr>'; }
+  caja.innerHTML = '<h3 style="color:#f2c14e;font-size:1.15em;margin:16px 0 6px">Previo — así quedaría la cuota</h3>'
+    + '<table class="tabla-cuenta"><tr class="tc-total"><td>Concepto</td><td>Por casa</td><td>Total (' + n + ' casas)</td></tr>'
+    + filaP_('Conserjería, jardinería e intendencia <span class="chiquito">(sueldo fijo de ' + dinero(sueldo) + ' entre ' + n + ' casas)</span>', cons)
+    + filaP_('Recolección de basura', basura) + filaP_('Energía eléctrica', energia) + filaP_('Pago de agua', agua) + filaP_('Riego', riego) + filaP_('Fondo de contingencia', contingencia)
+    + '<tr class="tc-mens"><td>Administración interna</td><td>' + dinero(admin) + '</td><td>' + dinero(r2(admin * n)) + '</td></tr>'
+    + filaP_('Asociación de Colonos (cuenta aparte)', ac)
+    + '<tr class="tc-mens"><td>Cuota mensual</td><td>' + dinero(total) + '</td><td>' + dinero(r2(total * n)) + '</td></tr></table>'
+    + '<p class="chiquito">Este previo se calcula con lo que escribas arriba y todavía no se guarda. Si guardas, la nueva base aplica desde ' + esc(nombreMes(desde)) + ' y los meses anteriores quedan como estaban.</p>';
 }
 function guardarBaseCuota_() {
   function v_(id) { var e = document.getElementById(id); return e ? e.value : ''; }
